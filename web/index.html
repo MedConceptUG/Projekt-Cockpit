@@ -311,6 +311,12 @@ table.log{border-collapse:collapse;width:100%;background:var(--panel);border:1px
 .ckl{display:inline-flex;align-items:center;gap:4px;font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 6px;background:var(--panel2)}
 .ckl a{color:var(--ink)}.ckl b{cursor:pointer;color:var(--muted);font-weight:400}.ckl.dead a{color:var(--late);text-decoration:line-through}
 .ckdet{margin:6px 0 2px 30px;font-size:12.5px}
+.ckmeta{display:flex;gap:10px;align-items:center;margin:3px 0 1px 30px;font-size:11.5px;color:var(--muted);flex-wrap:wrap}
+.ckmeta label,.form .ckmeta label{display:flex;flex-direction:row;align-items:center;gap:4px;white-space:nowrap;margin:0;font-size:11.5px}
+.ckmeta input{padding:2px 5px;font-size:12px;width:auto}.ckmeta input:not([type=date]){width:110px}
+.ckmeta input.late{color:var(--late);border-color:var(--late)}
+.evrow .d.late{color:var(--late);font-weight:600}
+.ckm{font-size:11.5px;color:var(--muted);margin-top:1px}.ckm b{color:var(--ink)}.ckm .late{color:var(--late);font-weight:600}
 .ckdet input,.ckdet textarea{font-size:13px}
 .ckwarn{color:var(--late);font-weight:600;margin-bottom:4px}
 .ckgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.ckgrid label{display:flex;flex-direction:column;gap:2px;color:var(--muted);font-size:12px}
@@ -598,8 +604,8 @@ function toWorkbook(){
     S.projects.map(p=>({ID:p.id,Name:p.name,'Kürzel':p.code||'',Farbe:p.color,Status:PSTAT[p.status],Verantwortlich:p.owner||'',Ziel:p.goal||'',Abteilungen:(p.depts||[]).map(dn).join(', '),Links:linksOut(p)})),{Name:32,Ziel:40,Abteilungen:50,ID:14,Links:60});
   const ph=[];S.projects.forEach(p=>(p.phases||[]).forEach(x=>ph.push({ID:x.id,Projekt:pn(p.id),Phase:x.name,Start:xd(x.start),Ende:xd(x.end)})));
   add('Phasen',['ID','Projekt','Phase','Start','Ende'],ph,{Phase:26,ID:14});
-  const ckR=[];S.todos.forEach(t=>(t.steps||[]).forEach((s,i)=>ckR.push({'ToDo-ID':t.id,ToDo:t.title,Nr:i+1,Punkt:s.title,Pflicht:s.req?'ja':'',Status:{offen:'offen',ok:'erledigt',na:'n. a.',risk:'übergangen (Risiko)'}[s.state],'Erledigt am':xd(s.doneAt),'Begründung':s.state==='na'?s.na:(s.risk?.reason||''),'Risiko / Folge':s.risk?.impact||'','Akzeptiert von':s.risk?.by||'','Nachholen bis':xd(s.risk?.until||''),'Übergangen am':xd(s.risk?.date||''),'Nachhol-ToDo-ID':s.risk?.todoId||'',Links:linksOut(s),'Punkt-ID':s.id})));
-  add('Checklisten',['ToDo-ID','ToDo','Nr','Punkt','Pflicht','Status','Erledigt am','Begründung','Risiko / Folge','Akzeptiert von','Nachholen bis','Übergangen am','Nachhol-ToDo-ID','Links','Punkt-ID'],ckR,{ToDo:34,Punkt:34,'Begründung':36,'Risiko / Folge':36,Links:50,'ToDo-ID':14});
+  const ckR=[];S.todos.forEach(t=>(t.steps||[]).forEach((s,i)=>ckR.push({'ToDo-ID':t.id,ToDo:t.title,Nr:i+1,Punkt:s.title,Pflicht:s.req?'ja':'',Wer:s.who||'',Termin:xd(s.due||''),Status:{offen:'offen',ok:'erledigt',na:'n. a.',risk:'übergangen (Risiko)'}[s.state],'Erledigt am':xd(s.doneAt),'Begründung':s.state==='na'?s.na:(s.risk?.reason||''),'Risiko / Folge':s.risk?.impact||'','Akzeptiert von':s.risk?.by||'','Nachholen bis':xd(s.risk?.until||''),'Übergangen am':xd(s.risk?.date||''),'Nachhol-ToDo-ID':s.risk?.todoId||'',Links:linksOut(s),'Punkt-ID':s.id})));
+  add('Checklisten',['ToDo-ID','ToDo','Nr','Punkt','Pflicht','Wer','Termin','Status','Erledigt am','Begründung','Risiko / Folge','Akzeptiert von','Nachholen bis','Übergangen am','Nachhol-ToDo-ID','Links','Punkt-ID'],ckR,{ToDo:34,Punkt:34,'Begründung':36,'Risiko / Folge':36,Links:50,'ToDo-ID':14});
   const tpR=[];(S.templates||[]).forEach(v=>v.steps.forEach((s,i)=>tpR.push({Vorlage:v.name,Abteilung:dn(v.deptId),Nr:i+1,Punkt:s.title,Pflicht:s.req?'ja':'','Vorlage-ID':v.id})));
   add('Vorlagen',['Vorlage','Abteilung','Nr','Punkt','Pflicht','Vorlage-ID'],tpR,{Vorlage:28,Punkt:40});
   add('Urlaub',['Bezeichnung','Wer','Von','Bis','ID'],(S.vacations||[]).map(v=>({Bezeichnung:v.title,Wer:v.who||'',Von:xd(v.from),Bis:xd(v.to),ID:v.id})),{Bezeichnung:30,Wer:20});
@@ -641,7 +647,7 @@ function fromWorkbook(wb){
     N.todos.push({links:linksIn(r.Links),rows:rowsIn(r.Zeilen),id:s(r.ID)||uid(),projectIds:ps,projectId:pid,deptId:did,title:s(r.Titel),who:s(r.Wer),start:rd(r.Start),due:rd(r['Fällig']),status:st,prio:+(rev(PRIO,r['Priorität'])||2),eventId:s(r['Auslöser-ID']),endEventId:s(r['Abschluss-Event-ID']),causes:s(r['Weitere Ursachen-IDs']).split(/[,;\s]+/).filter(Boolean),notes:s(r.Notizen),created:rd(r.Angelegt)||TODAY(),doneAt:rd(r['Erledigt am'])||(st==='erledigt'?TODAY():null)})});
   const stMap={'offen':'offen','erledigt':'ok','n. a.':'na','n.a.':'na','übergangen (risiko)':'risk','übergangen':'risk','risiko':'risk'};
   (sh('Checklisten')||[]).forEach(r=>{const t=N.todos.find(x=>x.id===s(r['ToDo-ID']));if(!t||!s(r.Punkt))return;const st=stMap[s(r.Status).toLowerCase()]||'offen';
-    (t.steps=t.steps||[]).push({_nr:+r.Nr||999,id:s(r['Punkt-ID'])||uid(),title:s(r.Punkt),req:/^(ja|x|1|true)$/i.test(s(r.Pflicht)),state:st,doneAt:rd(r['Erledigt am'])||null,links:linksIn(r.Links),note:'',na:st==='na'?s(r['Begründung']):'',
+    (t.steps=t.steps||[]).push({_nr:+r.Nr||999,id:s(r['Punkt-ID'])||uid(),title:s(r.Punkt),req:/^(ja|x|1|true)$/i.test(s(r.Pflicht)),state:st,doneAt:rd(r['Erledigt am'])||null,who:s(r.Wer),due:rd(r.Termin)||'',links:linksIn(r.Links),note:'',na:st==='na'?s(r['Begründung']):'',
       risk:st==='risk'?{reason:s(r['Begründung']),impact:s(r['Risiko / Folge']),by:s(r['Akzeptiert von']),until:rd(r['Nachholen bis']),date:rd(r['Übergangen am'])||rd(r['Erledigt am'])||TODAY(),todoId:s(r['Nachhol-ToDo-ID'])||s(r['Maßnahme-ID'])||undefined,followUp:false}:null})});
   N.todos.forEach(t=>{if(t.steps){t.steps.sort((a,b)=>a._nr-b._nr);t.steps.forEach(x=>delete x._nr)}});
   const tpm={};(sh('Vorlagen')||[]).forEach(r=>{if(!s(r.Vorlage)||!s(r.Punkt))return;const k=s(r['Vorlage-ID'])||(s(r.Vorlage)+'|'+s(r.Abteilung));if(!tpm[k])tpm[k]={id:s(r['Vorlage-ID'])||uid(),name:s(r.Vorlage),deptId:dept(r.Abteilung),steps:[]};tpm[k].steps.push({_nr:+r.Nr||999,title:s(r.Punkt),req:/^(ja|x|1|true)$/i.test(s(r.Pflicht))})});
@@ -887,10 +893,12 @@ window.__dropFiles=(paths,x,y)=>{clearTimeout(window.__dropT);document.querySele
 const CKST={offen:'☐ offen',ok:'☑ erledigt',na:'– n. a.',risk:'⚠ übergangen'};
 const CKICO={offen:'☐',ok:'☑',na:'–',risk:'⚠'};
 const ckClosed=s=>s.state==='ok'||s.state==='na'||s.state==='risk';
+const ckLate=s=>!ckClosed(s)&&s.due&&s.due<TODAY();
+const ckMeta=(s,t)=>{const w=s.who||'',a=[];if(w)a.push(`<b>${esc(initials(w))}</b>`);if(s.due)a.push(`<span class="${ckLate(s)?'late':''}">bis ${fmt(s.due)}</span>`);if(s.state==='ok'&&s.doneAt)a.push('erledigt '+fmt(s.doneAt));return a.length?`<div class="ckm">${a.join(' · ')}</div>`:''};
 const ckOpenReq=steps=>(steps||[]).filter(s=>s.req&&!ckClosed(s));
-function normSteps(t){t.steps=(t.steps||[]).map(s=>({id:s.id||uid(),title:s.title||'',req:!!s.req,state:CKST[s.state]?s.state:'offen',doneAt:s.doneAt||null,links:Array.isArray(s.links)?s.links:[],note:s.note||'',risk:s.risk||null,na:s.na||''}))}
+function normSteps(t){t.steps=(t.steps||[]).map(s=>({id:s.id||uid(),title:s.title||'',req:!!s.req,state:CKST[s.state]?s.state:'offen',doneAt:s.doneAt||null,links:Array.isArray(s.links)?s.links:[],note:s.note||'',risk:s.risk||null,na:s.na||'',who:s.who||'',due:s.due||''}))}
 function ckBadge(t){const S_=t.steps||[];if(!S_.length)return '';const c=S_.filter(ckClosed).length,r=S_.filter(s=>s.state==='risk').length,oq=ckOpenReq(S_).length;
-  return `<span class="ckc ${c===S_.length?'full':''}" title="Checkliste: ${c} von ${S_.length} abgeschlossen${oq?` · ${oq} Pflichtpunkt(e) offen`:''}">☑${c}/${S_.length}</span>`+rkBadge(t)}
+  const lt=S_.filter(ckLate).length;return `<span class="ckc ${c===S_.length?'full':''} ${lt?'risk':''}" title="Checkliste: ${c} von ${S_.length} abgeschlossen${oq?` · ${oq} Pflichtpunkt(e) offen`:''}${lt?` · ${lt} Punkt(e) überfällig`:''}">☑${c}/${S_.length}</span>`+rkBadge(t)}
 /* rotes Warndreieck: bewusst übergangene Punkte. Grau, wenn alle über ein erledigtes Nachhol-ToDo nachgeholt sind */
 const rkSteps=t=>(t.steps||[]).filter(s=>s.state==='risk');
 const rkOpen=s=>!(s.risk&&s.risk.todoId&&T(s.risk.todoId)&&T(s.risk.todoId).status==='erledigt');
@@ -904,9 +912,9 @@ function stepsBox(t){CE=(t.steps||[]).map(s=>JSON.parse(JSON.stringify(s)));CK_A
    <button class="sm" onclick="ckSaveTpl()" title="Diese Punkte als wiederverwendbare Vorlage speichern">Als Vorlage</button></span></div>
    <div id="f_steps"></div>
    <div class="lkadd"><input id="f_ck" placeholder="Neuer Punkt + Enter   (! am Anfang = Pflicht)" onkeydown="if(event.key==='Enter'){event.preventDefault();ckAdd(this.value);this.value=''}"><button class="sm" onclick="ckAdd($('#f_ck').value);$('#f_ck').value=''">＋</button></div></div>`}
-function ckAdd(v){v=String(v||'').trim();if(!v)return;const req=v.startsWith('!');CE.push({id:uid(),title:req?v.slice(1).trim():v,req,state:'offen',doneAt:null,links:[],note:'',risk:null,na:''});CK_ACT=CE.length-1;renderCE()}
+function ckAdd(v){v=String(v||'').trim();if(!v)return;const req=v.startsWith('!');CE.push({id:uid(),title:req?v.slice(1).trim():v,req,state:'offen',doneAt:null,links:[],note:'',risk:null,na:'',who:'',due:''});CK_ACT=CE.length-1;renderCE()}
 function ckLoadTpl(id){const v=(S.templates||[]).find(x=>x.id===id);if(!v)return;const have=new Set(CE.map(s=>s.title.toLowerCase()));
-  v.steps.forEach(s=>{if(!have.has(s.title.toLowerCase()))CE.push({id:uid(),title:s.title,req:!!s.req,state:'offen',doneAt:null,links:[],note:'',risk:null,na:''})});renderCE();toast(`Vorlage „${v.name}“ geladen.`)}
+  v.steps.forEach(s=>{if(!have.has(s.title.toLowerCase()))CE.push({id:uid(),title:s.title,req:!!s.req,state:'offen',doneAt:null,links:[],note:'',risk:null,na:'',who:'',due:''})});renderCE();toast(`Vorlage „${v.name}“ geladen.`)}
 function ckSaveTpl(){if(!CE.length){toast('Erst Punkte anlegen.');return}
   /* Namen direkt im Dialog abfragen – der Bearbeiten-Dialog bleibt offen */
   $('#ckname')?.remove();const el=document.createElement('div');el.id='ckname';el.className='rel';el.style.marginBottom='6px';
@@ -936,6 +944,9 @@ function renderCE(){const el=$('#f_steps');if(!el)return;
      <button class="ghost sm ckreq ${s.req?'on':''}" title="Pflichtpunkt" onclick="CE[${i}].req=!CE[${i}].req;renderCE()">★</button>
      ${DESK?`<button class="ghost sm" title="Datei verknüpfen" onclick="ckPick(${i})">📎</button><button class="ghost sm" title="Im Explorer kopierte Dateien einfügen" onclick="ckPaste(${i})">⎘</button>`:''}
      <button class="ghost sm" onclick="ckMove(${i},-1)" ${i?'':'disabled'}>↑</button><button class="ghost sm" onclick="ckMove(${i},1)" ${i<CE.length-1?'':'disabled'}>↓</button><button class="ghost sm" onclick="ckDel(${i})" title="Punkt entfernen">✕</button></div>
+    <div class="ckmeta"><label title="Wer führt diesen Punkt aus? Leer = Verantwortliche/r des Balkens">Wer<input list="people" value="${esc(s.who||'')}" placeholder="${esc(initials($('#f_who')?.value||''))||'Kürzel'}" onchange="CE[${i}].who=this.value.trim()"></label>
+     <label title="Bis wann soll der Punkt erledigt sein?">Termin<input type="date" class="${ckLate(s)?'late':''}" value="${s.due||''}" onchange="CE[${i}].due=this.value;renderCE()"></label>
+     ${s.state==='ok'?`<label title="Tatsächliches Erledigungsdatum">erledigt am<input type="date" value="${s.doneAt||''}" onchange="CE[${i}].doneAt=this.value||TODAY()"></label>`:''}</div>
     ${s.links.length?`<div class="cklinks">${s.links.map((l,j)=>`<span class="ckl" data-lp="${esc(l.path)}"><a onclick="openLink(${esc(JSON.stringify(l.path))})" title="${esc(l.path)}">${linkIcon(l.path)} ${esc(l.label||baseName(l.path))}</a><b onclick="CE[${i}].links.splice(${j},1);renderCE()" title="Link entfernen">×</b></span>`).join('')}</div>`:''}
     ${s.state==='na'?`<div class="ckdet"><input placeholder="Warum nicht zutreffend? *" value="${esc(s.na)}" onchange="CE[${i}].na=this.value"></div>`:''}
     ${s.state==='risk'?ckRiskForm(s,i):''}</div>`).join(''):'<div class="empty">Noch keine Punkte. Eigene Punkte anlegen oder eine Vorlage laden.</div>';
@@ -953,7 +964,7 @@ function ckValidate(steps){for(const [i,s] of steps.entries()){if(!s.title.trim(
   if(s.state==='na'&&!s.na.trim())return `Punkt ${i+1} „${s.title}“: Bitte begründen, warum er nicht zutrifft.`;
   if(s.state==='risk'){const r=s.risk||{};if(!(r.reason||'').trim()||!(r.impact||'').trim()||!(r.by||'').trim())return `Punkt ${i+1} „${s.title}“ wird übergangen: Begründung, Risiko und „akzeptiert von“ sind Pflicht.`}}return ''}
 function stepDiff(a,b){a=a||[];b=b||[];const m=new Map(a.map(s=>[s.id,s])),out=[];
-  b.forEach(s=>{const o=m.get(s.id);if(!o)out.push('+'+s.title);else if(o.state!==s.state)out.push(CKICO[s.state]+' '+s.title);m.delete(s.id)});m.forEach(s=>out.push('−'+s.title));
+  b.forEach(s=>{const o=m.get(s.id);if(!o)out.push('+'+s.title);else if(o.state!==s.state)out.push(CKICO[s.state]+' '+s.title);else{if((o.who||'')!==(s.who||''))out.push(s.title+': Wer '+(s.who||'–'));if((o.due||'')!==(s.due||''))out.push(s.title+': Termin '+(s.due?fmt(s.due):'–'))}m.delete(s.id)});m.forEach(s=>out.push('−'+s.title));
   return out.join(', ')||'Checkliste bearbeitet'}
 /* übergangene Punkte: Risiko bleibt am ToDo dokumentiert (Datum, Begründung, Folge, wer) – Nachhol-ToDo nur auf Wunsch */
 function applyRisks(t){(t.steps||[]).forEach((s,i)=>{if(s.state!=='risk'||!s.risk)return;const r=s.risk;
@@ -972,7 +983,7 @@ function toggleStep(tid,i){const t=T(tid),s=t&&t.steps[i];if(!s)return;if(s.stat
   s.state=s.state==='ok'?'offen':'ok';s.doneAt=s.state==='ok'?TODAY():null;commit('Checkliste','todo',t,`${t.title} – ${CKICO[s.state]} ${s.title}`)}
 function stepsView(x){if(!(x.steps||[]).length)return '<span class="muted">—</span>';
   return x.steps.map((s,i)=>`<div class="ckv st-${s.state}"><button class="ghost sm ckvb" onclick="toggleStep('${x.id}',${i})" title="${CKST[s.state]}">${CKICO[s.state]}</button>
-    <div style="flex:1;min-width:0"><span>${esc(s.title)}</span>${s.req?' <span class="ckreq on" title="Pflicht">★</span>':''}
+    <div style="flex:1;min-width:0"><span>${esc(s.title)}</span>${s.req?' <span class="ckreq on" title="Pflicht">★</span>':''}${ckMeta(s,x)}
     ${s.links.length?`<div class="cklinks">${s.links.map(l=>`<span class="ckl" data-lp="${esc(l.path)}"><a onclick="openLink(${esc(JSON.stringify(l.path))})" title="${esc(l.path)}">${linkIcon(l.path)} ${esc(l.label||baseName(l.path))}</a></span>`).join('')}</div>`:''}
     ${s.state==='na'?`<div class="muted" style="font-size:11.5px">n. a.: ${esc(s.na)}</div>`:''}
     ${s.state==='risk'&&s.risk?`<div class="ckrisk">⚠ übergangen am ${fmt(s.risk.date)}: ${esc(s.risk.reason)} · Folge: ${esc(s.risk.impact)} · akzeptiert: ${esc(s.risk.by)}${s.risk.until?` · klären bis ${fmt(s.risk.until)}`:''}
@@ -1266,6 +1277,8 @@ function vCockpit(){
     ${over.length?`<div class="card"><h3><span class="late">Überfällig</span><b>${over.length}</b></h3>${over.map(todoRow).join('')}</div>`:''}
     <div class="card"><h3>Heute <b>${today.length}</b></h3>${list(today,todoRow,'Nichts für heute fällig.')}</div>
     <div class="card"><h3>Nächste 7 Tage <b>${week.length}</b></h3>${list(week,todoRow,'Keine Termine in den nächsten 7 Tagen.')}</div>
+    ${(()=>{const L=[];open.forEach(t=>(t.steps||[]).forEach((st,i)=>{if(!ckClosed(st)&&st.due&&st.due<=wk)L.push([t,st,i])}));L.sort((a,b)=>a[1].due.localeCompare(b[1].due));
+      return L.length?`<div class="card"><h3>Checklisten-Punkte fällig <b>${L.length}</b></h3>${L.map(([t,st,i])=>`<div class="evrow" onclick="UI.sel='${t.id}';go('gantt')" title="Im Gantt zeigen"><div class="d ${st.due<td?'late':''}">${relDate(st.due)}</div><div style="flex:1;min-width:0"><div class="t"><button class="ghost sm ckvb" onclick="event.stopPropagation();toggleStep('${t.id}',${i})" title="Als erledigt abhaken">☐</button> ${esc(st.title)}</div><div class="muted" style="font-size:12px">${esc(t.title)} · <b>${esc(initials(st.who||t.who||''))||'–'}</b></div></div></div>`).join('')}</div>`:''})()}
    </div>
    <div class="stack">
     ${(()=>{const L=[];S.todos.filter(t=>vis(t)&&matchQ(t)).forEach(t=>rkSteps(t).forEach(st=>{if(rkOpen(st))L.push([t,st])}));return L.length?`<div class="card" style="border-color:color-mix(in srgb,var(--late) 45%,var(--line))"><h3><span class="late">⚠ Bewusst übergangen</span><b>${L.length}</b></h3>${L.map(([t,st])=>`<div class="evrow" onclick="UI.sel='${t.id}';go('gantt')"><div class="d">${relDate(st.risk?.date)}</div><div style="flex:1;min-width:0"><div class="row-title">${esc(st.title)}</div><div class="row-meta"><span>in: ${esc(trunc(t.title,40))}</span>${chips(t)}${dchip(t.deptId)}</div><div class="ckrisk">${esc(st.risk?.reason||'')} · akzeptiert: ${esc(st.risk?.by||'')}</div></div></div>`).join('')}</div>`:''})()}
@@ -1672,8 +1685,8 @@ function ganttPdfDlg(){const ds=[...new Set([...S.todos,...S.events].filter(vis)
    [{l:'Abbrechen',f:closeModal},{l:'PDF erstellen',c:'pri',f:()=>{const o={fmt:$('#pp_fmt').value,rng:$('#pp_rng').value,what:$('#pp_what').value,ck:$('#pp_ck').checked};closeModal();ganttPdf(o)}}])}
 /* Checkliste einer Aufgabe für Druck/Bericht: jeder Punkt mit Status */
 function ckPrint(t,cols){const st=t.steps||[];if(!st.length)return '';
-  const it=s=>{const r=s.risk||{},pf=s.req?' <span class="pq" title="Pflichtpunkt">★</span>':'';
-    if(s.state==='ok')return `<li class="ok"><span class="pi">☑</span>${esc(s.title)}${pf}<span class="pm"> erledigt${s.doneAt?' '+fmt(s.doneAt):''}</span></li>`;
+  const it=s=>{const r=s.risk||{},pf=(s.req?' <span class="pq" title="Pflichtpunkt">★</span>':'')+(s.who?` <span class="pw">${esc(initials(s.who))}</span>`:'')+(s.due&&s.state!=='ok'?` <span class="pm ${ckLate(s)?'pl':''}">· Termin ${fmt(s.due)}</span>`:'');
+    if(s.state==='ok')return `<li class="ok"><span class="pi">☑</span>${esc(s.title)}${pf}<span class="pm"> erledigt${s.doneAt?' '+fmt(s.doneAt):''}${s.due?' (Termin '+fmt(s.due)+')':''}</span></li>`;
     if(s.state==='na')return `<li class="na"><span class="pi">⊘</span>${esc(s.title)}${pf}<span class="pm"> entfällt${s.note?': '+esc(s.note):''}</span></li>`;
     if(s.state==='risk')return `<li class="rk"><span class="pi">⚠</span><b>${esc(s.title)}</b>${pf} <span class="pl">bewusst übergangen${r.date?' am '+fmt(r.date):''}</span><div class="pm">Begründung: ${esc(r.reason||'–')} · Risiko/Folge: ${esc(r.impact||'–')}${r.by?' · akzeptiert von '+esc(r.by):''}${r.until?' · nachholen bis '+fmt(r.until):''}${r.todoId&&T(r.todoId)?' · Nachhol-ToDo: '+esc(T(r.todoId).title)+' ('+STATUS[T(r.todoId).status]+')':''}</div></li>`;
     return `<li class="of"><span class="pi">☐</span>${esc(s.title)}${pf}<span class="pm"> offen</span></li>`};
@@ -1681,7 +1694,7 @@ function ckPrint(t,cols){const st=t.steps||[];if(!st.length)return '';
   return `<tr class="pckr"><td colspan="${cols}"><div class="pckh">Checkliste ${n}/${st.length}</div><ul class="pckl">${st.map(it).join('')}</ul></td></tr>`}
 const CKCSS=`.pckr td{padding:2px 8px 8px 22px!important;border-bottom:1px solid #ddd}.pckh{font-size:10px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.04em;margin:2px 0 3px}
  .pckl{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;column-gap:24px;font-size:10.5px}.pckl li{break-inside:avoid;margin:0 0 3px;padding-left:16px;text-indent:-16px}.pckl .pi{display:inline-block;width:16px;text-indent:0}
- .pckl li.ok{color:#374151}.pckl li.na{color:#9ca3af}.pckl li.rk{grid-column:1/-1;background:#fdecea;border-left:3px solid #d33b2c;padding:3px 6px 3px 22px;border-radius:3px}.pckl .pq{color:#d4a017}.pt tr.has-ck td{border-bottom:none}`;
+ .pckl li.ok{color:#374151}.pckl li.na{color:#9ca3af}.pckl li.rk{grid-column:1/-1;background:#fdecea;border-left:3px solid #d33b2c;padding:3px 6px 3px 22px;border-radius:3px}.pckl .pq{color:#d4a017}.pckl .pw{font-size:9px;font-weight:700;background:#eef0f4;border-radius:3px;padding:0 3px;color:#374151}.pckl .pl{color:#d33b2c;font-weight:600}.pt tr.has-ck td{border-bottom:none}`;
 function ganttPdf(o){
   const pageW=o.fmt==='A3'?1500:1040;/* nutzbare Breite bei 8 mm Rand (A3 quer ≈ 1527 px, A4 quer ≈ 1062 px) */const keep={zoom:UI.zoom,df:UI.df,sel:UI.sel,focus:UI.focus,scale:UI.scale};
   const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n').replace(/@media \(prefers-color-scheme:dark\)\{/,'@media (min-width:999999px){');
