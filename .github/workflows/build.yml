@@ -2,7 +2,7 @@ name: Windows-Programm bauen
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
 
 permissions:
@@ -56,16 +56,16 @@ jobs:
           python -c "import sys, ctypes; sys.path.insert(0,'app'); import windialogs as w; n=ctypes.sizeof(w.OPENFILENAMEW); print('OPENFILENAMEW', n); assert n==152, n; print(repr(w._filter(('Excel (*.xlsx)',))), 'Zwischenablage:', w.clipboard_files())"
 
       - name: Testversion ablegen (ohne Release)
-        if: steps.chk.outputs.neu != 'ja'
+        if: github.ref != 'refs/heads/main' || steps.chk.outputs.neu != 'ja'
         uses: actions/upload-artifact@v4
         with:
-          name: Projekt-Cockpit-test-${{ github.run_number }}
+          name: Projekt-Cockpit-${{ github.ref_name }}-${{ github.run_number }}
           path: |
             dist/Projekt-Cockpit.exe
             dist/projekt-cockpit.html
 
       - name: Release veröffentlichen (nur bei neuer Versionsnummer)
-        if: steps.chk.outputs.neu == 'ja'
+        if: github.ref == 'refs/heads/main' && steps.chk.outputs.neu == 'ja'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}
