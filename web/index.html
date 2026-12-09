@@ -1990,9 +1990,12 @@ const MTG=(tid,mid)=>{const t=T(tid);return t&&(t.meetings||[]).find(m=>m.id===m
 /* Zusammenhang für das Protokoll: Vorgänger (Ursache) und Nachfolger (Wirkung); über ein Event hinweg auch die ToDos dahinter */
 function protoCtx(t){const {par,chi}=graphMaps(),row=(id,via)=>{const x=X_(id);if(!x)return null;const e=!!E(id);
     return {kind:e?'Event':'ToDo',icon:e?(TICON[x.type]||'◆'):'▭',title:x.title,dept:D(x.deptId)?.name||'',who:x.who||'',when:e?fmt(x.date):`${fmt(x.start)} – ${fmt(x.due)}`,status:e?(evDone(x)?'eingetreten':'geplant'):(STATUS[x.status]||''),via:via||''}};
-  const walk=(map,id)=>{const out=[],seen=new Set([id]);(map[id]||[]).forEach(a=>{if(seen.has(a))return;seen.add(a);const r=row(a);if(!r)return;out.push(r);
-      if(E(a))(map[a]||[]).forEach(b=>{if(seen.has(b)||!T(b))return;seen.add(b);const r2=row(b,E(a).title);if(r2)out.push(r2)})});return out};
-  return {pred:walk(par,t.id),succ:walk(chi,t.id)}}
+  /* nur ToDos; ein Event erscheint als „über Event …“. Vorgänger-Events ohne ToDo dahinter (z. B. Kundenanfrage) bleiben drin – davon hängt das ToDo ab */
+  const walk=(map,id,keepEv)=>{const out=[],seen=new Set([id]);(map[id]||[]).forEach(a=>{if(seen.has(a))return;seen.add(a);
+      if(T(a)){const r=row(a);if(r)out.push(r);return}if(!E(a))return;
+      const ts=(map[a]||[]).filter(b=>!seen.has(b)&&T(b));ts.forEach(b=>{seen.add(b);const r=row(b,E(a).title);if(r)out.push(r)});
+      if(!ts.length&&keepEv){const r=row(a);if(r)out.push(r)}});return out};
+  return {pred:walk(par,t.id,true),succ:walk(chi,t.id,false)}}
 function protoHtml(t,m){const c='padding:5px 8px;border-bottom:1px solid #e5e7eb;vertical-align:top;text-align:left',h=c+';background:#f3f4f6;font-weight:600;font-size:12px',
     tb='border-collapse:collapse;width:100%;font-size:13px;margin:0 0 6px',h3='break-after:avoid;page-break-after:avoid;font-weight:700;font-size:14px;margin:16px 0 6px;padding-bottom:3px;border-bottom:2px solid #1a1d23';
   const kv=(k,v)=>v?`<tr><td style="${c};width:140px;color:#6b7280">${k}</td><td style="${c}">${v}</td></tr>`:'',ppl=v=>esc(splitP(v).map(pName).join(', '));
