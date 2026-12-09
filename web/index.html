@@ -324,7 +324,12 @@ table.log{border-collapse:collapse;width:100%;background:var(--panel);border:1px
 .mtl1 .mtw{width:110px;padding:3px 6px;font-size:12.5px}.mtl1 input[type=date]{width:auto;padding:3px 6px;font-size:12.5px}
 .mtrow textarea{width:100%;margin-top:5px;font-size:13px;min-height:30px;resize:vertical;box-sizing:border-box}
 .mtlast{font-size:11.5px;margin:3px 0 0 22px}
-.cknote{font-size:11.5px;color:var(--muted);margin:2px 0 0 30px}.ckv .cknote{margin-left:0}
+.cknote{font-size:11.5px;color:var(--muted);margin:2px 0 0 30px}.ckv .cknote{margin-left:0;font-size:12px;color:var(--ink)}
+.ckn1{margin-top:3px}.ntext{white-space:pre-wrap;overflow-wrap:anywhere}
+.nimgs{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}.nimg{position:relative}.nimg img{max-width:150px;max-height:100px;border:1px solid var(--line);border-radius:5px;cursor:zoom-in;display:block}
+.nimg b{position:absolute;top:-6px;right:-6px;background:var(--panel);border:1px solid var(--line);border-radius:50%;width:16px;height:16px;line-height:14px;text-align:center;font-size:12px;cursor:pointer}
+.cknotes .ckni{border-bottom:1px dashed var(--line);padding:4px 0}.cknotes .ckh{display:flex;justify-content:space-between;font-size:11.5px}.cknotes .ckh b{cursor:pointer;color:var(--muted);margin-left:8px}
+.cknotes textarea{width:100%;box-sizing:border-box;font-size:13px;resize:vertical}.cknew{margin-top:6px}.cknotes .btnrow{margin-top:4px;display:flex;gap:6px;align-items:center}
 .cknotes .ckni{font-size:12.5px;margin-bottom:3px}.cknotes .ckni b{cursor:pointer;color:var(--muted);margin-left:4px}
 .proto{background:#fff;color:#1a1d23;padding:10px 12px;border-radius:8px;max-height:65vh;overflow:auto}
 .ckm{font-size:11.5px;color:var(--muted);margin-top:1px}.ckm b{color:var(--ink)}.ckm .late{color:var(--late);font-weight:600}
@@ -570,7 +575,7 @@ function snapOf(o){try{return JSON.parse(JSON.stringify(o))}catch(e){return null
 function logEntry(action,kind,obj,text,ts){const ps=kind==='project'?(obj?[obj.id]:[]):(obj?pids(obj):[]);
   return {id:uid(),ts:ts||new Date().toISOString(),user:S.meta.user||'Ich',action,kind,ref:obj?.id||null,pid:ps[0]||null,pids:ps,text:text||'',snap:(kind==='todo'||kind==='event')&&obj?snapOf(obj):null}}
 const logP=l=>l.pids||(l.pid?[l.pid]:[]);
-function cacheLocal(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function cacheLocal(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(!DESK&&!cacheLocal.warned){cacheLocal.warned=1;toast('Browser-Speicher ist voll (z. B. durch Bilder) – bitte eine Datendatei verbinden, sonst gehen Änderungen beim Schließen verloren.')}}}
 /* ===== Rückgängig / Wiederholen (Strg+Z / Strg+Y): Datenstände ohne Historie – die Historie bleibt vollständig und vermerkt das Rückgängigmachen ===== */
 const UNDO={past:[],future:[],last:null,quiet:false};
 const dataSnap=()=>JSON.stringify({projects:S.projects,depts:S.depts,types:S.types,templates:S.templates,vacations:S.vacations||[],events:S.events,todos:S.todos});
@@ -583,7 +588,7 @@ function undoApply(dir){const A=dir<0?UNDO.past:UNDO.future,B=dir<0?UNDO.future:
 function persist(){undoTrack();S.meta.saved=new Date().toISOString();cacheLocal();clearTimeout(writeTimer);writeTimer=setTimeout(writeFile,600)}
 function load(d){S.projects=d.projects||[];S.depts=d.depts||[];S.events=d.events||[];S.todos=d.todos||[];S.log=d.log||[];S.meta=Object.assign({user:'Ich'},d.meta||{});
   if(!S.depts.length)S.depts=DEFAULT_DEPTS.map(([n,c])=>({id:uid(),name:n,color:c}));
-  S.templates=d.templates||[];S.vacations=d.vacations||[];S.addr=d.addr||[];S.events.forEach(e=>{e.causes=e.causes||[]});S.todos.forEach(t=>{t.causes=t.causes||[];normSteps(t)});S.projects.forEach(p=>{p.links=p.links||[];p.phases=p.phases||[];p.depts=(p.depts||[]).filter(id=>D(id))});S.types=(d.types&&d.types.length?d.types:DEFAULT_TYPES.map(([key,icon,label,sig])=>({key,icon,label,sig}))).map(t=>({...t}));if(!S.types.some(t=>t.key==='review'))S.types.push({key:'review',icon:'📋',label:'Design Review',sig:'neutral'});S.events.forEach(e=>{if(!S.types.some(t=>t.key===e.type))e.type=S.types.some(t=>t.key==='info')?'info':S.types[0].key});rebuildTypes();[...S.events,...S.todos].forEach(normItem);UNDO.past=[];UNDO.future=[];UNDO.last=dataSnap()}
+  S.templates=d.templates||[];S.vacations=d.vacations||[];S.addr=d.addr||[];S.imgs=d.imgs||{};S.events.forEach(e=>{e.causes=e.causes||[]});S.todos.forEach(t=>{t.causes=t.causes||[];normSteps(t)});imgGc();S.projects.forEach(p=>{p.links=p.links||[];p.phases=p.phases||[];p.depts=(p.depts||[]).filter(id=>D(id))});S.types=(d.types&&d.types.length?d.types:DEFAULT_TYPES.map(([key,icon,label,sig])=>({key,icon,label,sig}))).map(t=>({...t}));if(!S.types.some(t=>t.key==='review'))S.types.push({key:'review',icon:'📋',label:'Design Review',sig:'neutral'});S.events.forEach(e=>{if(!S.types.some(t=>t.key===e.type))e.type=S.types.some(t=>t.key==='info')?'info':S.types[0].key});rebuildTypes();[...S.events,...S.todos].forEach(normItem);UNDO.past=[];UNDO.future=[];UNDO.last=dataSnap()}
 function saveUI(){try{const {view,pf,df,zoom,collapsed,showDone,arrows,focus,scale,lw,ta}=UI;localStorage.setItem(UIKEY,JSON.stringify({view,pf,df,zoom,collapsed,showDone,arrows,focus,scale,lw,ta}))}catch(e){}}
 function loadUI(){try{Object.assign(UI,JSON.parse(localStorage.getItem(UIKEY))||{})}catch(e){}if(!['cockpit','gantt','projects','log'].includes(UI.view))UI.view='cockpit'}
 
@@ -615,13 +620,15 @@ function toWorkbook(){
     S.projects.map(p=>({ID:p.id,Name:p.name,'Kürzel':p.code||'',Farbe:p.color,Status:PSTAT[p.status],Verantwortlich:p.owner||'',Ziel:p.goal||'',Abteilungen:(p.depts||[]).map(dn).join(', '),Links:linksOut(p)})),{Name:32,Ziel:40,Abteilungen:50,ID:14,Links:60});
   const ph=[];S.projects.forEach(p=>(p.phases||[]).forEach(x=>ph.push({ID:x.id,Projekt:pn(p.id),Phase:x.name,Start:xd(x.start),Ende:xd(x.end)})));
   add('Phasen',['ID','Projekt','Phase','Start','Ende'],ph,{Phase:26,ID:14});
-  const ckR=[];S.todos.forEach(t=>(t.steps||[]).forEach((s,i)=>ckR.push({'ToDo-ID':t.id,ToDo:t.title,Nr:i+1,Punkt:s.title,Pflicht:s.req?'ja':'',Wer:s.who||'',Termin:xd(s.due||''),Status:{offen:'offen',ok:'erledigt',na:'n. a.',risk:'übergangen (Risiko)'}[s.state],'Erledigt am':xd(s.doneAt),'Begründung':s.state==='na'?s.na:(s.risk?.reason||''),'Risiko / Folge':s.risk?.impact||'','Akzeptiert von':s.risk?.by||'','Nachholen bis':xd(s.risk?.until||''),'Übergangen am':xd(s.risk?.date||''),'Nachhol-ToDo-ID':s.risk?.todoId||'',Notizen:stNotes(s).map(n=>[n.d,n.by||'',n.text.replace(/\r?\n/g,' ⏎ '),n.mid||''].join(' | ')).join('\n'),Links:linksOut(s),'Punkt-ID':s.id})));
+  const ckR=[];S.todos.forEach(t=>(t.steps||[]).forEach((s,i)=>ckR.push({'ToDo-ID':t.id,ToDo:t.title,Nr:i+1,Punkt:s.title,Pflicht:s.req?'ja':'',Wer:s.who||'',Termin:xd(s.due||''),Status:{offen:'offen',ok:'erledigt',na:'n. a.',risk:'übergangen (Risiko)'}[s.state],'Erledigt am':xd(s.doneAt),'Begründung':s.state==='na'?s.na:(s.risk?.reason||''),'Risiko / Folge':s.risk?.impact||'','Akzeptiert von':s.risk?.by||'','Nachholen bis':xd(s.risk?.until||''),'Übergangen am':xd(s.risk?.date||''),'Nachhol-ToDo-ID':s.risk?.todoId||'',Notizen:stNotes(s).map(n=>[n.d,n.by||'',n.text.replace(/\r?\n/g,' ⏎ '),n.mid||'',(n.imgs||[]).join(',')].join(' | ')).join('\n'),Links:linksOut(s),'Punkt-ID':s.id})));
   add('Checklisten',['ToDo-ID','ToDo','Nr','Punkt','Pflicht','Wer','Termin','Status','Erledigt am','Begründung','Risiko / Folge','Akzeptiert von','Nachholen bis','Übergangen am','Nachhol-ToDo-ID','Notizen','Links','Punkt-ID'],ckR,{ToDo:34,Punkt:34,Notizen:50,'Begründung':36,'Risiko / Folge':36,Links:50,'ToDo-ID':14});
   const tpR=[];(S.templates||[]).forEach(v=>v.steps.forEach((s,i)=>tpR.push({Vorlage:v.name,Abteilung:dn(v.deptId),Nr:i+1,Punkt:s.title,Pflicht:s.req?'ja':'','Vorlage-ID':v.id})));
   add('Vorlagen',['Vorlage','Abteilung','Nr','Punkt','Pflicht','Vorlage-ID'],tpR,{Vorlage:28,Punkt:40});
   add('Urlaub',['Bezeichnung','Wer','Von','Bis','ID'],(S.vacations||[]).map(v=>({Bezeichnung:v.title,Wer:v.who||'',Von:xd(v.from),Bis:xd(v.to),ID:v.id})),{Bezeichnung:30,Wer:20});
   const mR=[];S.todos.forEach(t=>(t.meetings||[]).forEach(m=>mR.push({'ToDo-ID':t.id,ToDo:t.title,Datum:xd(m.date),Titel:m.title,Teilnehmer:m.part||'',Verteiler:m.mailTo||'',Gesamtnotiz:m.general||'',ID:m.id,Daten:JSON.stringify(m)})));
   add('Besprechungen',['ToDo-ID','ToDo','Datum','Titel','Teilnehmer','Verteiler','Gesamtnotiz','ID','Daten'],mR,{ToDo:30,Titel:34,Teilnehmer:30,Verteiler:30,Gesamtnotiz:50,Daten:20});
+  const bR=[];Object.entries(S.imgs||{}).forEach(([id,d])=>{for(let k=0;k*30000<d.length;k++)bR.push({ID:id,Teil:k+1,Daten:d.slice(k*30000,(k+1)*30000)})});
+  add('Bilder',['ID','Teil','Daten'],bR,{ID:20,Daten:40});
   add('Adressbuch',['Kürzel','Name','E-Mail'],addrList().map(a=>({'Kürzel':a.code,Name:a.name,'E-Mail':a.mail})),{Name:28,'E-Mail':34});
   add('Symbole',['Schlüssel','Symbol','Bezeichnung','Bewertung'],S.types.map(t=>({'Schlüssel':t.key,Symbol:t.icon,Bezeichnung:t.label,Bewertung:SIG[t.sig]||'Neutral'})),{Bezeichnung:26});
   add('Abteilungen',['ID','Name','Farbe'],S.depts.map(d=>({ID:d.id,Name:d.name,Farbe:d.color})),{Name:28,ID:14});
@@ -661,12 +668,13 @@ function fromWorkbook(wb){
     N.todos.push({links:linksIn(r.Links),rows:rowsIn(r.Zeilen),id:s(r.ID)||uid(),projectIds:ps,projectId:pid,deptId:did,title:s(r.Titel),who:s(r.Wer),start:rd(r.Start),due:rd(r['Fällig']),status:st,prio:+(rev(PRIO,r['Priorität'])||2),eventId:s(r['Auslöser-ID']),endEventId:s(r['Abschluss-Event-ID']),causes:s(r['Weitere Ursachen-IDs']).split(/[,;\s]+/).filter(Boolean),notes:s(r.Notizen),mailTo:s(r.Verteiler),created:rd(r.Angelegt)||TODAY(),doneAt:rd(r['Erledigt am'])||(st==='erledigt'?TODAY():null)})});
   const stMap={'offen':'offen','erledigt':'ok','n. a.':'na','n.a.':'na','übergangen (risiko)':'risk','übergangen':'risk','risiko':'risk'};
   (sh('Checklisten')||[]).forEach(r=>{const t=N.todos.find(x=>x.id===s(r['ToDo-ID']));if(!t||!s(r.Punkt))return;const st=stMap[s(r.Status).toLowerCase()]||'offen';
-    (t.steps=t.steps||[]).push({_nr:+r.Nr||999,id:s(r['Punkt-ID'])||uid(),title:s(r.Punkt),req:/^(ja|x|1|true)$/i.test(s(r.Pflicht)),state:st,doneAt:rd(r['Erledigt am'])||null,who:s(r.Wer),due:rd(r.Termin)||'',notes:s(r.Notizen).split(/\r?\n/).map(l=>l.split(' | ')).filter(a=>a.length>=3&&a[2]).map(a=>({id:uid(),d:rd(a[0])||TODAY(),by:a[1],text:a[2].replace(/ ⏎ /g,'\n'),mid:a[3]||''})),links:linksIn(r.Links),note:'',na:st==='na'?s(r['Begründung']):'',
+    (t.steps=t.steps||[]).push({_nr:+r.Nr||999,id:s(r['Punkt-ID'])||uid(),title:s(r.Punkt),req:/^(ja|x|1|true)$/i.test(s(r.Pflicht)),state:st,doneAt:rd(r['Erledigt am'])||null,who:s(r.Wer),due:rd(r.Termin)||'',notes:s(r.Notizen).split(/\r?\n/).map(l=>l.split(' | ')).filter(a=>a.length>=3&&(a[2]||a[4])).map(a=>({id:uid(),d:rd(a[0])||TODAY(),by:a[1],text:a[2].replace(/ ⏎ /g,'\n'),mid:a[3]||'',imgs:(a[4]||'').split(',').filter(Boolean)})),links:linksIn(r.Links),note:'',na:st==='na'?s(r['Begründung']):'',
       risk:st==='risk'?{reason:s(r['Begründung']),impact:s(r['Risiko / Folge']),by:s(r['Akzeptiert von']),until:rd(r['Nachholen bis']),date:rd(r['Übergangen am'])||rd(r['Erledigt am'])||TODAY(),todoId:s(r['Nachhol-ToDo-ID'])||s(r['Maßnahme-ID'])||undefined,followUp:false}:null})});
   N.todos.forEach(t=>{if(t.steps){t.steps.sort((a,b)=>a._nr-b._nr);t.steps.forEach(x=>delete x._nr)}});
   (sh('Besprechungen')||[]).forEach(r=>{const t=N.todos.find(x=>x.id===s(r['ToDo-ID']));if(!t)return;let m=null;try{m=JSON.parse(s(r.Daten))}catch(e){}
     if(!m)m={id:s(r.ID)||uid(),date:rd(r.Datum)||TODAY(),title:s(r.Titel)||'Besprechung',part:s(r.Teilnehmer),mailTo:s(r.Verteiler),general:s(r.Gesamtnotiz),items:[],ts:new Date().toISOString()};
     (t.meetings=t.meetings||[]).push(m)});
+  N.imgs={};(sh('Bilder')||[]).slice().sort((a,b)=>(+a.Teil||0)-(+b.Teil||0)).forEach(r=>{const id=s(r.ID);if(id)N.imgs[id]=(N.imgs[id]||'')+String(r.Daten??'')});
   N.addr=(sh('Adressbuch')||[]).filter(r=>s(r['Kürzel'])||s(r.Name)||s(r['E-Mail'])).map(r=>({code:s(r['Kürzel']),name:s(r.Name),mail:s(r['E-Mail'])}));
   const tpm={};(sh('Vorlagen')||[]).forEach(r=>{if(!s(r.Vorlage)||!s(r.Punkt))return;const k=s(r['Vorlage-ID'])||(s(r.Vorlage)+'|'+s(r.Abteilung));if(!tpm[k])tpm[k]={id:s(r['Vorlage-ID'])||uid(),name:s(r.Vorlage),deptId:dept(r.Abteilung),steps:[]};tpm[k].steps.push({_nr:+r.Nr||999,title:s(r.Punkt),req:/^(ja|x|1|true)$/i.test(s(r.Pflicht))})});
   N.vacations=(sh('Urlaub')||[]).filter(r=>rd(r.Von)).map(r=>({id:s(r.ID)||uid(),title:s(r.Bezeichnung)||'Urlaub',from:rd(r.Von),to:rd(r.Bis)||rd(r.Von),who:s(r.Wer)}));
@@ -923,7 +931,7 @@ const rkOpen=s=>!(s.risk&&s.risk.todoId&&T(s.risk.todoId)&&T(s.risk.todoId).stat
 function rkBadge(t){const L=rkSteps(t);if(!L.length)return '';const o=L.filter(rkOpen).length;
   return `<span class="rkb ${o?'':'done'}" onmousedown="event.stopPropagation()" onclick="event.stopPropagation();selItem('${t.id}')" title="${esc(L.map(s=>`⚠ ${s.title} übergangen am ${fmt(s.risk?.date)} – ${s.risk?.reason||''} (akzeptiert: ${s.risk?.by||''})${rkOpen(s)?'':' · nachgeholt'}`).join('\n'))}">⚠${L.length}</span>`}
 let CE=[],CK_ACT=null,CK_NOTE=null;
-function stepsBox(t){CE=(t.steps||[]).map(s=>JSON.parse(JSON.stringify(s)));CK_ACT=null;CK_NOTE=null;
+function stepsBox(t){CE=(t.steps||[]).map(s=>JSON.parse(JSON.stringify(s)));CK_ACT=null;CK_NOTE=null;CK_EDIT=null;CK_NEW={text:'',imgs:[]};
   const tpls=S.templates||[];
   return `<div class="full ckbox"><div class="ckhead"><span>Checkliste <span id="ckprog" class="muted"></span></span><span class="ckact">
    <select id="f_tpl" onchange="ckLoadTpl(this.value);this.value=''"><option value="">Vorlage laden …</option>${tpls.map(v=>`<option value="${v.id}">${esc(v.name)}${D(v.deptId)?' · '+esc(D(v.deptId).name):''} (${v.steps.length})</option>`).join('')}</select>
@@ -959,14 +967,14 @@ function renderCE(){const el=$('#f_steps');if(!el)return;
   el.innerHTML=CE.length?CE.map((s,i)=>`<div class="ckrow st-${s.state} ${CK_ACT===i?'act':''}" data-ck="${i}" onmousedown="if(CK_ACT!==${i}){CK_ACT=${i};document.querySelectorAll('.ckrow').forEach(n=>n.classList.toggle('act',n.dataset.ck==='${i}'))}">
     <div class="ckline"><select class="cks" onchange="ckState(${i},this.value)" title="Status des Punkts">${Object.entries(CKST).map(([k,v])=>`<option value="${k}" ${s.state===k?'selected':''}>${v}</option>`).join('')}</select>
      <span class="ckn">${i+1}.</span><input class="ckt" value="${esc(s.title)}" onchange="CE[${i}].title=this.value">
-     <button class="ghost sm ckreq ${s.req?'on':''}" title="Pflichtpunkt" onclick="CE[${i}].req=!CE[${i}].req;renderCE()">★</button><button class="ghost sm ${CK_NOTE===i?'on':''}" title="Notizen zu diesem Punkt" onclick="CK_NOTE=CK_NOTE===${i}?null:${i};renderCE()">💬${stNotes(s).length?`<sup>${stNotes(s).length}</sup>`:''}</button>
+     <button class="ghost sm ckreq ${s.req?'on':''}" title="Pflichtpunkt" onclick="CE[${i}].req=!CE[${i}].req;renderCE()">★</button><button class="ghost sm ${CK_NOTE===i?'on':''}" title="Notizen zu diesem Punkt" onclick="CK_NOTE=CK_NOTE===${i}?null:${i};CK_EDIT=null;CK_NEW={text:'',imgs:[]};renderCE()">💬${stNotes(s).length?`<sup>${stNotes(s).length}</sup>`:''}</button>
      ${DESK?`<button class="ghost sm" title="Datei verknüpfen" onclick="ckPick(${i})">📎</button><button class="ghost sm" title="Im Explorer kopierte Dateien einfügen" onclick="ckPaste(${i})">⎘</button>`:''}
      <button class="ghost sm" onclick="ckMove(${i},-1)" ${i?'':'disabled'}>↑</button><button class="ghost sm" onclick="ckMove(${i},1)" ${i<CE.length-1?'':'disabled'}>↓</button><button class="ghost sm" onclick="ckDel(${i})" title="Punkt entfernen">✕</button></div>
     <div class="ckmeta"><label title="Wer führt diesen Punkt aus? Leer = Verantwortliche/r des Balkens">Wer<input list="people" value="${esc(s.who||'')}" placeholder="${esc(initials($('#f_who')?.value||''))||'Kürzel'}" onchange="CE[${i}].who=this.value.trim()"></label>
      <label title="Bis wann soll der Punkt erledigt sein?">Termin<input type="date" class="${ckLate(s)?'late':''}" value="${s.due||''}" onchange="CE[${i}].due=this.value;this.classList.toggle('late',!ckClosed(CE[${i}])&&!!this.value&&this.value<TODAY())"></label>
      ${s.state==='ok'?`<label title="Tatsächliches Erledigungsdatum">erledigt am<input type="date" value="${s.doneAt||''}" onchange="CE[${i}].doneAt=this.value||TODAY()"></label>`:''}</div>
     ${s.links.length?`<div class="cklinks">${s.links.map((l,j)=>`<span class="ckl" data-lp="${esc(l.path)}"><a onclick="openLink(${esc(JSON.stringify(l.path))})" title="${esc(l.path)}">${linkIcon(l.path)} ${esc(l.label||baseName(l.path))}</a><b onclick="CE[${i}].links.splice(${j},1);renderCE()" title="Link entfernen">×</b></span>`).join('')}</div>`:''}
-    ${CK_NOTE===i?`<div class="ckdet cknotes">${stNotes(s).map((n,j)=>`<div class="ckni"><span class="muted">${fmt(n.d)}${n.by?' · '+esc(n.by):''}${n.mid?' · 📝':''}</span> <span style="white-space:pre-wrap">${esc(n.text)}</span> <b onclick="CE[${i}].notes.splice(${j},1);renderCE()" title="Notiz entfernen">×</b></div>`).join('')}<input placeholder="Notiz zu diesem Punkt + Enter" onkeydown="if(event.key==='Enter'&&this.value.trim()){event.preventDefault();(CE[${i}].notes=CE[${i}].notes||[]).push({id:uid(),d:TODAY(),by:S.meta.user||'',text:this.value.trim()});renderCE();setTimeout(()=>document.querySelector('.cknotes input')?.focus(),0)}"></div>`:stNoteLine(s)}
+    ${CK_NOTE===i?ckNotesBox(s,i):(stNotes(s).length?`<div class="cknote" onclick="CK_NOTE=${i};renderCE()" style="cursor:pointer" title="Notizen öffnen">💬 ${fmt(stNotes(s).slice(-1)[0].d)}: ${esc(trunc(stNotes(s).slice(-1)[0].text.split('\n')[0],80))}${stNotes(s).length>1?` <span class="muted">(+${stNotes(s).length-1})</span>`:''}</div>`:'')}
     ${s.state==='na'?`<div class="ckdet"><input placeholder="Warum nicht zutreffend? *" value="${esc(s.na)}" onchange="CE[${i}].na=this.value"></div>`:''}
     ${s.state==='risk'?ckRiskForm(s,i):''}</div>`).join(''):'<div class="empty">Noch keine Punkte. Eigene Punkte anlegen oder eine Vorlage laden.</div>';
   markDead(el)}
@@ -1931,6 +1939,37 @@ function evRoleBox(e){const r=evRoles(e),dn=evDone(e);
   return `<h4 style="display:flex;justify-content:space-between;align-items:center">Rolle im ToDo <span>${dn?'<span class="muted" style="text-transform:none">eingetreten</span>':`<button class="ghost sm" onclick="occurNow('${e.id}')">✓ Eingetreten (heute)</button>`}</span></h4>
    ${r.length?r.map(([s,l,t])=>`<div class="lnk" onclick="selItem('${t.id}')"><span>${s}</span><span style="flex:1">${l} <b>${esc(t.title)}</b><br><span class="muted" style="font-size:11.5px">${esc(D(t.deptId)?.name||'–')} · ${fmt(t.start)} – ${fmt(t.due)} · ${STATUS[t.status]}</span></span></div>`).join(''):'<span class="muted" style="font-size:12.5px">— freies Event (eigenes Symbol im Gantt). Zuordnen über „Bearbeiten“.</span>'}`}
 function occurNow(eid){const e=E(eid);if(!e)return;const fin=occurEvent(e,true);persist();render();coupleToast([],fin.length?fin:[`„${trunc(e.title,40)}“ eingetreten`])}
+/* ===== Notizen an Checklisten-Punkten: mehrzeilig, bearbeitbar, mit Bildern (Strg+V oder 🖼) ===== */
+const IMG=id=>(S.imgs||{})[id];
+const imgThumbs=(ids,del)=>(ids||[]).filter(IMG).length?`<div class="nimgs">${ids.filter(IMG).map((id,k)=>`<span class="nimg"><img src="${IMG(id)}" onclick="imgOpen('${id}')" title="Groß anzeigen">${del?`<b onclick="${del}(${k})" title="Bild entfernen">×</b>`:''}</span>`).join('')}</div>`:'';
+function imgOpen(id){const h=`<!doctype html><html><head><meta charset="utf-8"><title>Bild</title></head><body style="margin:0;background:#222;display:flex;align-items:center;justify-content:center;min-height:100vh"><img src="${IMG(id)}" style="max-width:100%;max-height:100vh"></body></html>`;
+  if(DESK)API().open_html(h);else{const w=window.open('','_blank');if(w){w.document.write(h);w.document.close()}}}
+/* Bild verkleinern (max. 1400 px) und als JPEG/PNG ablegen */
+function imgStore(file){return new Promise(res=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');
+    c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+    const png=c.toDataURL('image/png'),jpg=c.toDataURL('image/jpeg',.82),d=png.length<jpg.length?png:jpg,id='img'+uid();(S.imgs=S.imgs||{})[id]=d;res(id)};im.onerror=()=>res(null);im.src=fr.result};fr.onerror=()=>res(null);fr.readAsDataURL(file)})}
+async function imgsFrom(ev){const items=[...(ev.clipboardData||ev.dataTransfer||{}).items||[]].filter(x=>x.kind==='file'&&/^image\//.test(x.type));if(!items.length)return [];ev.preventDefault();
+  const ids=[];for(const it of items){const id=await imgStore(it.getAsFile());if(id)ids.push(id)}return ids}
+function imgPick(cb){const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;i.onchange=async()=>{const ids=[];for(const f of i.files){const id=await imgStore(f);if(id)ids.push(id)}cb(ids)};i.click()}
+/* Editor (ToDo bearbeiten → 💬) */
+let CK_EDIT=null,CK_NEW={text:'',imgs:[]};
+function ckNotesBox(s,i){const ns=stNotes(s),ed=CK_EDIT&&CK_EDIT.i===i?CK_EDIT:null;
+  return `<div class="ckdet cknotes">${ns.map((n,j)=>ed&&ed.j===j?`<div class="ckni edit"><textarea rows="3" oninput="CK_EDIT.text=this.value" onpaste="ckPasteImg(event,'edit')">${esc(ed.text)}</textarea>${imgThumbs(ed.imgs,'ckEditImgDel')}
+      <div class="btnrow"><button class="ghost sm" onclick="imgPick(ids=>{CK_EDIT.imgs.push(...ids);renderCE()})">🖼 Bild</button><span style="flex:1"></span><button class="sm" onclick="CK_EDIT=null;renderCE()">Abbrechen</button><button class="sm pri" onclick="ckEditSave()">Übernehmen</button></div></div>`
+    :`<div class="ckni"><div class="ckh"><span class="muted">${fmt(n.d)}${n.by?' · '+esc(n.by):''}${n.mid?' · 📝 Besprechung':''}</span><span><b onclick="CK_EDIT={i:${i},j:${j},text:CE[${i}].notes[${j}].text,imgs:[...(CE[${i}].notes[${j}].imgs||[])]};renderCE()" title="Bearbeiten">✎</b><b onclick="CE[${i}].notes.splice(${j},1);renderCE()" title="Notiz entfernen">×</b></span></div><div class="ntext">${esc(n.text)}</div>${imgThumbs(n.imgs)}</div>`).join('')}
+   <div class="cknew"><textarea rows="2" placeholder="Neue Notiz – mehrere Zeilen möglich, Bilder mit Strg+V einfügen" oninput="CK_NEW.text=this.value" onpaste="ckPasteImg(event,'new')" onkeydown="if(event.key==='Enter'&&event.ctrlKey){event.preventDefault();ckNoteAdd(${i})}">${esc(CK_NEW.text)}</textarea>${imgThumbs(CK_NEW.imgs,'ckNewImgDel')}
+    <div class="btnrow"><button class="ghost sm" onclick="imgPick(ids=>{CK_NEW.imgs.push(...ids);renderCE()})">🖼 Bild</button><span class="muted" style="font-size:11.5px;flex:1">Strg+Enter = hinzufügen</span><button class="sm pri" onclick="ckNoteAdd(${i})">Notiz hinzufügen</button></div></div></div>`}
+function ckNoteAdd(i){const t=CK_NEW.text.trim();if(!t&&!CK_NEW.imgs.length)return;(CE[i].notes=CE[i].notes||[]).push({id:uid(),d:TODAY(),by:S.meta.user||'',text:t,imgs:CK_NEW.imgs.slice()});CK_NEW={text:'',imgs:[]};renderCE();setTimeout(()=>document.querySelector('.cknew textarea')?.focus(),0)}
+function ckEditSave(){const e=CK_EDIT,n=CE[e.i]?.notes?.[e.j];if(n){n.text=e.text.trim();n.imgs=e.imgs.slice();n.edited=TODAY()}CK_EDIT=null;renderCE()}
+const ckEditImgDel=k=>{CK_EDIT.imgs.splice(k,1);renderCE()},ckNewImgDel=k=>{CK_NEW.imgs.splice(k,1);renderCE()};
+async function ckPasteImg(ev,where){const ids=await imgsFrom(ev);if(!ids.length)return;(where==='edit'?CK_EDIT:CK_NEW).imgs.push(...ids);renderCE();toast(ids.length+' Bild(er) eingefügt.')}
+/* Seitenpanel: alle Notizen vollständig, mit Zeilenumbrüchen und Bildern */
+function stNoteLine(s){const ns=stNotes(s);if(!ns.length)return '';
+  return `<div class="cknote">${ns.map(n=>`<div class="ckn1"><span class="muted">💬 ${fmt(n.d)}${n.by?' · '+esc(n.by):''}</span><div class="ntext">${esc(n.text)}</div>${imgThumbs(n.imgs)}</div>`).join('')}</div>`}
+/* nicht mehr benutzte Bilder beim Laden entfernen */
+function imgGc(){if(!S.imgs)return;const used=new Set();const add=a=>(a||[]).forEach(x=>used.add(x));
+  S.todos.forEach(t=>{(t.steps||[]).forEach(s=>stNotes(s).forEach(n=>add(n.imgs)));(t.meetings||[]).forEach(m=>(m.items||[]).forEach(x=>{add(x.imgs);(x.hist||[]).forEach(h=>add(h.imgs))}))});
+  Object.keys(S.imgs).forEach(k=>{if(!used.has(k))delete S.imgs[k]})}
 /* ===== Besprechungen / Protokolle zum ToDo ===== */
 const addrList=()=>S.addr||[];
 function addrFind(tok){const l=String(tok||'').trim().toLowerCase();if(!l)return null;return addrList().find(a=>(a.code||'').toLowerCase()===l||(a.name||'').toLowerCase()===l||(a.mail||'').toLowerCase()===l)||null}
@@ -1957,6 +1996,8 @@ function meetingDlg(tid){const t=T(tid);if(!t)return;normSteps(t);
    <label class="chk full" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="m_ev" checked style="width:auto"> Besprechung als 👥-Event im Balken eintragen</label></div>`,
   [{l:'Abbrechen',f:closeModal},{l:'Speichern',f:()=>mtSave(false)},{l:'Speichern & als Mail öffnen',c:'pri',f:()=>mtSave(true)}]);
   $('.dlg').classList.add('wide');mtRender();placeDlg()}
+async function mtPaste(ev,i){const ids=await imgsFrom(ev);if(!ids.length)return;const r=MT.items[i];r.note=ev.target.value;(r.imgs=r.imgs||[]).push(...ids);mtRender();toast(ids.length+' Bild(er) eingefügt.')}
+const mtImgDel=(i,k)=>{MT.items[i].imgs.splice(k,1);mtRender()};
 function mtRow(i){return i<MT.items.length?MT.items[i]:null}
 function mtSet(i,k,v){const r=mtRow(i);if(!r)return;r[k]=v;if(k==='state')mtRender()}
 function mtAdd(){const el=$('#m_new'),v=el.value.trim();if(!v)return;MT.items.push({sid:'',title:v,req:false,state:'offen',orig:'offen',who:'',due:'',note:''});el.value='';mtRender();el.focus()}
@@ -1967,16 +2008,16 @@ function mtRender(){const el=$('#m_items');if(!el)return;const t=T(MT.tid);
       <input class="mtw" list="people" value="${esc(r.who)}" placeholder="${esc(initials(t.who||''))||'Wer'}" title="Wer" onchange="mtSet(${i},'who',this.value.trim())">
       <input type="date" value="${r.due}" title="Termin" onchange="mtSet(${i},'due',this.value)"></div>
      ${last?`<div class="muted mtlast" title="${esc(ns.map(n=>fmt(n.d)+(n.by?' '+n.by:'')+': '+n.text).join('\n'))}">💬 zuletzt ${fmt(last.d)}: ${esc(trunc(last.text,90))}${ns.length>1?` (+${ns.length-1})`:''}</div>`:''}
-     <textarea rows="1" placeholder="Notiz / Ergebnis zu diesem Punkt …" onchange="mtSet(${i},'note',this.value)">${esc(r.note)}</textarea></div>`}).join('')
+     <textarea rows="2" placeholder="Notiz / Ergebnis zu diesem Punkt – mehrere Zeilen möglich, Bilder mit Strg+V" onchange="mtSet(${i},'note',this.value)" onpaste="mtPaste(event,${i})">${esc(r.note)}</textarea>${imgThumbs(r.imgs,'(k=>mtImgDel('+i+',k))')}<button class="ghost sm" style="margin-top:3px" onclick="imgPick(ids=>{(MT.items[${i}].imgs=MT.items[${i}].imgs||[]).push(...ids);mtRender()})">🖼 Bild</button></div>`}).join('')
    :'<div class="empty">Das ToDo hat noch keine Checkliste – Punkte hier unten anlegen; sie werden in die Checkliste übernommen.</div>'}
 function mtSave(mail){const t=T(MT.tid);if(!t)return;const date=$('#m_date').value||TODAY(),by=$('#m_by').value.trim()||S.meta.user||'',mid=uid();
   MT.items.forEach(r=>{let s=r.sid&&t.steps.find(x=>x.id===r.sid);
     if(!s){s={id:uid(),title:r.title,req:false,state:'offen',doneAt:null,links:[],note:'',risk:null,na:'',who:'',due:'',notes:[]};t.steps.push(s);r.sid=s.id}
     if(s.state!==r.state&&(r.state==='ok'||r.state==='offen')&&s.state!=='risk'&&s.state!=='na'){s.state=r.state;s.doneAt=r.state==='ok'?date:null}
-    s.who=r.who;s.due=r.due;if(r.note.trim())(s.notes=stNotes(s)).push({id:uid(),d:date,by,text:r.note.trim(),mid})});
+    s.who=r.who;s.due=r.due;if(r.note.trim()||(r.imgs||[]).length)(s.notes=stNotes(s)).push({id:uid(),d:date,by,text:r.note.trim(),imgs:(r.imgs||[]).slice(),mid})});
   const m={id:mid,date,title:$('#m_title').value.trim()||'Besprechung',place:$('#m_place').value.trim(),part:$('#m_part').value.trim(),by,
     general:$('#m_gen').value.trim(),ts:new Date().toISOString(),status:t.status,start:t.start||'',due:t.due||'',
-    items:t.steps.map((s,i)=>({sid:s.id,nr:i+1,title:s.title,req:!!s.req,state:s.state,who:s.who||'',due:s.due||'',doneAt:s.doneAt||'',note:stNotes(s).filter(x=>x.mid===mid).map(x=>x.text).join('\n'),hist:stNotes(s).filter(x=>x.mid!==mid).map(x=>({d:x.d,by:x.by||'',text:x.text}))}))};
+    items:t.steps.map((s,i)=>({sid:s.id,nr:i+1,title:s.title,req:!!s.req,state:s.state,who:s.who||'',due:s.due||'',doneAt:s.doneAt||'',note:stNotes(s).filter(x=>x.mid===mid).map(x=>x.text).join('\n'),imgs:stNotes(s).filter(x=>x.mid===mid).flatMap(x=>x.imgs||[]),hist:stNotes(s).filter(x=>x.mid!==mid).map(x=>({d:x.d,by:x.by||'',text:x.text,imgs:x.imgs||[]}))}))};
   m.notes0=(t.notes||'').trim();m.evs=protoEvents(t,m);
   if(m.general)t.notes=((t.notes||'').trim()?t.notes.trim()+'\n\n':'')+`[${fmt(date)} · ${m.title}]\n${m.general}`;
   m.notes1=(t.notes||'').trim();
@@ -1991,6 +2032,7 @@ const MTG=(tid,mid)=>{const t=T(tid);return t&&(t.meetings||[]).find(m=>m.id===m
 function protoEvents(t,m){const prev=(t.meetings||[]).filter(x=>x.id!==m.id&&(x.date<m.date||x.date===m.date&&x.ts<m.ts)).sort((a,b)=>b.date.localeCompare(a.date))[0];
   const from=prev?prev.date:'',L=S.events.filter(e=>(e.todoId===t.id||e.id===t.eventId||e.id===t.endEventId)&&evDone(e)&&!e.meetingId&&e.date<=m.date&&(!from||e.date>from)).sort((a,b)=>a.date.localeCompare(b.date));
   return {since:from,list:L.map(e=>({date:e.date,icon:TICON[e.type]||'◆',type:tLabel(e.type),title:e.title,who:e.who||'',notes:e.notes||'',sig:sigOf(e),role:e.id===t.eventId?'Start':e.id===t.endEventId?'Abschluss':''}))}}
+const pImgs=ids=>(ids||[]).filter(IMG).map(id=>`<img src="${IMG(id)}" style="max-width:240px;max-height:180px;margin:3px 4px 0 0;border:1px solid #e5e7eb;border-radius:4px">`).join('');
 function protoHtml(t,m){const c='padding:5px 8px;border-bottom:1px solid #e5e7eb;vertical-align:top;text-align:left',h=c+';background:#f3f4f6;font-weight:600;font-size:12px',
     tb='border-collapse:collapse;width:100%;font-size:13px;margin:0 0 6px',h3='break-after:avoid;page-break-after:avoid;font-weight:700;font-size:14px;margin:16px 0 6px;padding-bottom:3px;border-bottom:2px solid #1a1d23';
   const kv=(k,v)=>v?`<tr><td style="${c};width:140px;color:#6b7280">${k}</td><td style="${c}">${v}</td></tr>`:'',ppl=v=>esc(splitP(v).map(pName).join(', '));
@@ -2002,7 +2044,7 @@ function protoHtml(t,m){const c='padding:5px 8px;border-bottom:1px solid #e5e7eb
    ${kv('Zeitraum (Balken)',`${fmt(m.start)} – ${fmt(m.due)}`)}${kv('Status',`${esc(STATUS[m.status]||'')} · Checkliste ${dn}/${it.length} abgeschlossen`)}${kv('Notizen zum ToDo',(m.notes1??m.notes0)?`<span style="white-space:pre-wrap">${esc(m.notes1??m.notes0)}</span>`:'')}${kv('Teilnehmer',ppl(m.part))}${kv('Verteiler',ppl(m.mailTo))}${kv('Protokoll',esc(m.by))}</table>
   ${(()=>{const ev=m.evs||protoEvents(t,m);return `<div style="${h3}">${++n}. Ereignisse ${ev.since?`seit der letzten Besprechung (${fmt(ev.since)})`:'seit Beginn des ToDos'}</div>${ev.list.length?`<table style="${tb}"><tr><th style="${h}">Datum</th><th style="${h}">Art</th><th style="${h}">Ereignis / Inhalt</th><th style="${h}">Wer</th></tr>${ev.list.map(e=>`<tr><td style="${c};white-space:nowrap">${fmt(e.date)}</td><td style="${c};white-space:nowrap">${e.icon} ${esc(e.type)}${e.role?`<div style="color:#6b7280;font-size:11px">${e.role}-Event</div>`:''}</td><td style="${c}"><b style="${e.sig==='kritisch'?'color:#d33b2c':e.sig==='positiv'?'color:#15803d':''}">${esc(e.title)}</b>${e.sig==='kritisch'?' <span style="color:#d33b2c;font-size:11px">kritisch</span>':''}${e.notes?`<div style="white-space:pre-wrap;color:#374151;font-size:12px">${esc(e.notes)}</div>`:''}</td><td style="${c}"><b>${esc(initials(e.who))}</b></td></tr>`).join('')}</table>`:'<div style="color:#6b7280">Keine eingetretenen Ereignisse in diesem Zeitraum.</div>'}`})()}
   ${it.length?`<div style="${h3}">${++n}. Punkte und Ergebnisse</div><table style="${tb}"><tr><th style="${h}">Nr</th><th style="${h}">Punkt</th><th style="${h}">Status</th><th style="${h}">Wer</th><th style="${h}">Termin</th><th style="${h};width:40%">Notizen (Verlauf · <b>diese Besprechung</b>)</th></tr>
-   ${it.map(x=>`<tr><td style="${c}">${x.nr}</td><td style="${c}">${esc(x.title)}${x.req?' <span style="color:#d4a017">★</span>':''}</td><td style="${c};white-space:nowrap;color:${x.state==='ok'?'#15803d':x.state==='risk'?'#d33b2c':'#1a1d23'}">${MST[x.state]||x.state}${x.state==='ok'&&x.doneAt?`<br><span style="color:#6b7280;font-size:11px">${fmt(x.doneAt)}</span>`:''}</td><td style="${c};white-space:nowrap"><b>${esc(initials(x.who||t.who||''))}</b></td><td style="${c};white-space:nowrap;${late(x)?'color:#d33b2c;font-weight:600':''}">${x.due?fmt(x.due):''}</td><td style="${c};white-space:pre-wrap">${(x.hist||[]).map(n=>`<div style="color:#6b7280;font-size:11.5px">${fmt(n.d)}${n.by?' '+esc(n.by):''}: ${esc(n.text)}</div>`).join('')}${x.note?`<div${(x.hist||[]).length?' style="margin-top:3px"':''}><b>${fmt(m.date)}:</b> ${esc(x.note)}</div>`:''}</td></tr>`).join('')}</table>`:''}
+   ${it.map(x=>`<tr><td style="${c}">${x.nr}</td><td style="${c}">${esc(x.title)}${x.req?' <span style="color:#d4a017">★</span>':''}</td><td style="${c};white-space:nowrap;color:${x.state==='ok'?'#15803d':x.state==='risk'?'#d33b2c':'#1a1d23'}">${MST[x.state]||x.state}${x.state==='ok'&&x.doneAt?`<br><span style="color:#6b7280;font-size:11px">${fmt(x.doneAt)}</span>`:''}</td><td style="${c};white-space:nowrap"><b>${esc(initials(x.who||t.who||''))}</b></td><td style="${c};white-space:nowrap;${late(x)?'color:#d33b2c;font-weight:600':''}">${x.due?fmt(x.due):''}</td><td style="${c};white-space:pre-wrap">${(x.hist||[]).map(n=>`<div style="color:#6b7280;font-size:11.5px">${fmt(n.d)}${n.by?' '+esc(n.by):''}: ${esc(n.text)}</div>${pImgs(n.imgs)}`).join('')}${x.note||(x.imgs||[]).length?`<div${(x.hist||[]).length?' style="margin-top:3px"':''}><b>${fmt(m.date)}:</b> ${esc(x.note)}</div>${pImgs(x.imgs)}`:''}</td></tr>`).join('')}</table>`:''}
 
   <div style="color:#9ca3af;font-size:11px;margin-top:18px">Erstellt mit Projekt-Cockpit · ${tsNice(m.ts)}</div></div>`}
 function protoText(t,m){const it=m.items||[],L=[],ppl=v=>splitP(v).map(pName).join(', ');
@@ -2047,8 +2089,6 @@ async function protoMail(tid,mid){const t=T(tid),m=MTG(tid,mid);if(!m)return;con
   m.mailed=new Date().toISOString();commit('Protokoll als Mail','todo',t,`${t.title} – Protokoll „${m.title}“ vom ${fmt(m.date)} als Mail-Entwurf geöffnet`)}
 function meetList(x){const L=(x.meetings||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));
   return L.length?L.map(m=>`<div class="lnk" onclick="protoView('${x.id}','${m.id}')"><span>📝</span><span style="flex:1">${esc(m.title)}<br><span class="muted" style="font-size:11.5px">${fmt(m.date)} · ${(m.items||[]).filter(i=>i.note).length} Punkt-Notiz(en)${m.mailed?' · ✉ als Mail':''}</span></span></div>`).join(''):'<span class="muted">— noch keine</span>'}
-function stNoteLine(s){const ns=stNotes(s);if(!ns.length)return '';const l=ns[ns.length-1];
-  return `<div class="cknote" title="${esc(ns.map(n=>fmt(n.d)+(n.by?' '+n.by:'')+': '+n.text).join('\n'))}">💬 ${fmt(l.d)}: ${esc(trunc(l.text,90))}${ns.length>1?` <span class="muted">(+${ns.length-1})</span>`:''}</div>`}
 function renderDrawer(){
   const dr=$('#drawer'),x=UI.sel&&X_(UI.sel);
   if(!x){dr.classList.remove('open');return}
