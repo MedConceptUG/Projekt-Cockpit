@@ -1978,7 +1978,7 @@ function mtSave(mail){const t=T(MT.tid);if(!t)return;const date=$('#m_date').val
   const m={id:mid,date,title:$('#m_title').value.trim()||'Besprechung',place:$('#m_place').value.trim(),part:$('#m_part').value.trim(),by,
     general:$('#m_gen').value.trim(),next:$('#m_next').value,ts:new Date().toISOString(),status:t.status,start:t.start||'',due:t.due||'',
     items:t.steps.map((s,i)=>({sid:s.id,nr:i+1,title:s.title,req:!!s.req,state:s.state,who:s.who||'',due:s.due||'',doneAt:s.doneAt||'',note:stNotes(s).filter(x=>x.mid===mid).map(x=>x.text).join('\n'),hist:stNotes(s).filter(x=>x.mid!==mid).map(x=>({d:x.d,by:x.by||'',text:x.text}))}))};
-  m.notes0=(t.notes||'').trim();
+  m.notes0=(t.notes||'').trim();Object.assign(m,protoCtx(t));
   if(m.general)t.notes=((t.notes||'').trim()?t.notes.trim()+'\n\n':'')+`[${fmt(date)} · ${m.title}]\n${m.general}`;
   if($('#m_ev').checked){const base={projectIds:[...pids(t)],projectId:t.projectId||'',deptId:t.deptId||'',phaseId:'',sig:'',who:t.who||'',causes:[],todoId:t.id,links:[],rows:t.rows?{...t.rows}:undefined};
     const ev={...base,id:uid(),created:TODAY(),date,type:'meeting',title:m.title,notes:m.general,meetingId:mid,done:date<=TODAY()};S.events.push(ev);m.eventId=ev.id;
@@ -1987,8 +1987,14 @@ function mtSave(mail){const t=T(MT.tid);if(!t)return;const date=$('#m_date').val
   commit('Besprechung','todo',t,`${t.title} – Protokoll „${m.title}“ vom ${fmt(date)}${m.items.some(x=>x.note)?` (Notizen zu ${m.items.filter(x=>x.note).length} Punkt(en))`:''}`);
   if(mail)protoMail(t.id,mid);else protoView(t.id,mid)}
 const MTG=(tid,mid)=>{const t=T(tid);return t&&(t.meetings||[]).find(m=>m.id===mid)};
+/* Zusammenhang für das Protokoll: Vorgänger (Ursache) und Nachfolger (Wirkung); über ein Event hinweg auch die ToDos dahinter */
+function protoCtx(t){const {par,chi}=graphMaps(),row=(id,via)=>{const x=X_(id);if(!x)return null;const e=!!E(id);
+    return {kind:e?'Event':'ToDo',icon:e?(TICON[x.type]||'◆'):'▭',title:x.title,dept:D(x.deptId)?.name||'',who:x.who||'',when:e?fmt(x.date):`${fmt(x.start)} – ${fmt(x.due)}`,status:e?(evDone(x)?'eingetreten':'geplant'):(STATUS[x.status]||''),via:via||''}};
+  const walk=(map,id)=>{const out=[],seen=new Set([id]);(map[id]||[]).forEach(a=>{if(seen.has(a))return;seen.add(a);const r=row(a);if(!r)return;out.push(r);
+      if(E(a))(map[a]||[]).forEach(b=>{if(seen.has(b)||!T(b))return;seen.add(b);const r2=row(b,E(a).title);if(r2)out.push(r2)})});return out};
+  return {pred:walk(par,t.id),succ:walk(chi,t.id)}}
 function protoHtml(t,m){const c='padding:5px 8px;border-bottom:1px solid #e5e7eb;vertical-align:top;text-align:left',h=c+';background:#f3f4f6;font-weight:600;font-size:12px',
-    tb='border-collapse:collapse;width:100%;font-size:13px;margin:0 0 6px',h3='font-weight:700;font-size:14px;margin:16px 0 6px;padding-bottom:3px;border-bottom:2px solid #1a1d23';
+    tb='border-collapse:collapse;width:100%;font-size:13px;margin:0 0 6px',h3='break-after:avoid;page-break-after:avoid;font-weight:700;font-size:14px;margin:16px 0 6px;padding-bottom:3px;border-bottom:2px solid #1a1d23';
   const kv=(k,v)=>v?`<tr><td style="${c};width:140px;color:#6b7280">${k}</td><td style="${c}">${v}</td></tr>`:'',ppl=v=>esc(splitP(v).map(pName).join(', '));
   const it=m.items||[],dn=it.filter(x=>x.state!=='offen').length,op=it.filter(x=>x.state==='offen'),late=x=>x.state==='offen'&&x.due&&x.due<m.date;let n=0;
   return `<div style="font-family:'Segoe UI',Arial,sans-serif;font-size:13px;color:#1a1d23;max-width:900px">
@@ -1999,7 +2005,8 @@ function protoHtml(t,m){const c='padding:5px 8px;border-bottom:1px solid #e5e7eb
   ${it.length?`<div style="${h3}">${++n}. Punkte und Ergebnisse</div><table style="${tb}"><tr><th style="${h}">Nr</th><th style="${h}">Punkt</th><th style="${h}">Status</th><th style="${h}">Wer</th><th style="${h}">Termin</th><th style="${h};width:40%">Notizen (Verlauf · <b>diese Besprechung</b>)</th></tr>
    ${it.map(x=>`<tr><td style="${c}">${x.nr}</td><td style="${c}">${esc(x.title)}${x.req?' <span style="color:#d4a017">★</span>':''}</td><td style="${c};white-space:nowrap;color:${x.state==='ok'?'#15803d':x.state==='risk'?'#d33b2c':'#1a1d23'}">${MST[x.state]||x.state}${x.state==='ok'&&x.doneAt?`<br><span style="color:#6b7280;font-size:11px">${fmt(x.doneAt)}</span>`:''}</td><td style="${c};white-space:nowrap"><b>${esc(initials(x.who||t.who||''))}</b></td><td style="${c};white-space:nowrap;${late(x)?'color:#d33b2c;font-weight:600':''}">${x.due?fmt(x.due):''}</td><td style="${c};white-space:pre-wrap">${(x.hist||[]).map(n=>`<div style="color:#6b7280;font-size:11.5px">${fmt(n.d)}${n.by?' '+esc(n.by):''}: ${esc(n.text)}</div>`).join('')}${x.note?`<div${(x.hist||[]).length?' style="margin-top:3px"':''}><b>${fmt(m.date)}:</b> ${esc(x.note)}</div>`:''}</td></tr>`).join('')}</table>`:''}
   ${m.general?`<div style="${h3}">${++n}. Allgemeines / Beschlüsse</div><div style="white-space:pre-wrap">${esc(m.general)}</div>`:''}
-  ${it.length?`<div style="${h3}">${++n}. Offene Punkte</div>${op.length?`<table style="${tb}"><tr><th style="${h}">Nr</th><th style="${h}">Punkt</th><th style="${h}">Wer</th><th style="${h}">Termin</th></tr>${op.map(x=>`<tr><td style="${c}">${x.nr}</td><td style="${c}">${esc(x.title)}</td><td style="${c}"><b>${esc(initials(x.who||t.who||''))}</b></td><td style="${c};${late(x)?'color:#d33b2c;font-weight:600':''}">${x.due?fmt(x.due):'—'}</td></tr>`).join('')}</table>`:'<div>Keine offenen Punkte.</div>'}`:''}
+  ${(()=>{const cx=m.pred?m:protoCtx(t),tbl=L=>`<table style="${tb}"><tr><th style="${h}">Art</th><th style="${h}">Bezeichnung</th><th style="${h}">Abteilung</th><th style="${h}">Wer</th><th style="${h}">Datum / Zeitraum</th><th style="${h}">Status</th></tr>${L.map(r=>`<tr><td style="${c};white-space:nowrap">${r.icon} ${r.kind}</td><td style="${c}">${esc(r.title)}${r.via?`<div style="color:#6b7280;font-size:11px">über Event „${esc(r.via)}“</div>`:''}</td><td style="${c}">${esc(r.dept)}</td><td style="${c}"><b>${esc(initials(r.who))}</b></td><td style="${c};white-space:nowrap">${r.when}</td><td style="${c};white-space:nowrap">${esc(r.status)}</td></tr>`).join('')}</table>`;
+    return `<div style="${h3}">${++n}. Vorgänger (Ursache)</div>${cx.pred.length?tbl(cx.pred):'<div style="color:#6b7280">Keine – Startpunkt der Kette.</div>'}<div style="${h3}">${++n}. Nachfolger (Wirkung)</div>${cx.succ.length?tbl(cx.succ):'<div style="color:#6b7280">Noch keine.</div>'}`})()}
   ${m.next?`<p style="margin-top:14px"><b>Nächste Besprechung:</b> ${fmtL(m.next)}</p>`:''}
   <div style="color:#9ca3af;font-size:11px;margin-top:18px">Erstellt mit Projekt-Cockpit · ${tsNice(m.ts)}</div></div>`}
 function protoText(t,m){const it=m.items||[],L=[],ppl=v=>splitP(v).map(pName).join(', ');
@@ -2008,7 +2015,8 @@ function protoText(t,m){const it=m.items||[],L=[],ppl=v=>splitP(v).map(pName).jo
   if(m.part)L.push(`Teilnehmer: ${ppl(m.part)}`);if(m.by)L.push(`Protokoll: ${m.by}`);
   if(it.length){L.push('','PUNKTE UND ERGEBNISSE');it.forEach(x=>{L.push(`${x.nr}. ${MST[x.state]||x.state} – ${x.title}${x.who||t.who?' · '+initials(x.who||t.who):''}${x.due?' · Termin '+fmt(x.due):''}${x.state==='ok'&&x.doneAt?' · erledigt '+fmt(x.doneAt):''}`);(x.hist||[]).forEach(n=>L.push(`   ${fmt(n.d)}${n.by?' '+n.by:''}: ${n.text.replace(/\n/g,' ')}`));if(x.note)L.push(`   ${fmt(m.date)}: `+x.note.replace(/\n/g,'\n   '))})}
   if(m.general)L.push('','ALLGEMEINES / BESCHLÜSSE',m.general);
-  const op=it.filter(x=>x.state==='offen');if(it.length){L.push('','OFFENE PUNKTE');op.length?op.forEach(x=>L.push(`${x.nr}. ${x.title} · ${initials(x.who||t.who||'')||'—'} · ${x.due?fmt(x.due):'ohne Termin'}`)):L.push('Keine offenen Punkte.')}
+  const cx=m.pred?m:protoCtx(t),tl=r=>`${r.kind}: ${r.title}${r.via?' (über „'+r.via+'“)':''} · ${r.dept||'–'} · ${initials(r.who)||'—'} · ${r.when} · ${r.status}`;
+  L.push('','VORGÄNGER (URSACHE)',...(cx.pred.length?cx.pred.map(tl):['Keine']),'','NACHFOLGER (WIRKUNG)',...(cx.succ.length?cx.succ.map(tl):['Noch keine']));
   if(m.next)L.push('',`Nächste Besprechung: ${fmtL(m.next)}`);L.push('','Erstellt mit Projekt-Cockpit');return L.join('\n')}
 function protoView(tid,mid){const t=T(tid),m=MTG(tid,mid);if(!m)return;
   modal('Protokoll',`<div class="proto">${protoHtml(t,m)}</div>`,[{l:'Löschen',c:'danger left',f:()=>protoDel(tid,mid)},{l:'Schließen',f:closeModal},{l:'Kopieren',f:()=>protoCopy(tid,mid)},{l:'PDF',f:()=>protoPdf(tid,mid)},{l:'✉ Als Mail öffnen',c:'pri',f:()=>protoMail(tid,mid)}]);
@@ -2028,7 +2036,7 @@ async function protoPdf(tid,mid){const t=T(tid),m=MTG(tid,mid);
   const w=window.open('','_blank');if(w){w.document.write(protoDoc(t,m,true));w.document.close()}else download(protoName(t,m)+'.html',protoDoc(t,m,true),'text/html')}
 const b64wrap=s=>s.replace(/.{1,76}/g,'$&\r\n');
 function protoMailBody(t,m){const op=(m.items||[]).filter(x=>x.state==='offen');
-  const text=[`Hallo zusammen,`,'',`anbei das Protokoll der Besprechung „${m.title}“ vom ${fmtL(m.date)}.`,...(op.length?['','Offene Punkte:',...op.map(x=>`– ${x.title} · ${initials(x.who||t.who||'')||'—'} · ${x.due?'bis '+fmt(x.due):'ohne Termin'}`)]:[]),...(m.next?['',`Nächste Besprechung: ${fmtL(m.next)}`]:[]),'','Viele Grüße',m.by||S.meta.user||''].join('\n');
+  const text=[`Hallo zusammen,`,'',`anbei das Protokoll der Besprechung „${m.title}“ vom ${fmtL(m.date)}.`,...(op.length?['','Offene Checkpunkte:',...op.map(x=>`– ${x.title} · ${initials(x.who||t.who||'')||'—'} · ${x.due?'bis '+fmt(x.due):'ohne Termin'}`)]:[]),...(m.next?['',`Nächste Besprechung: ${fmtL(m.next)}`]:[]),'','Viele Grüße',m.by||S.meta.user||''].join('\n');
   const html=`<div style="font-family:'Segoe UI',Arial,sans-serif;font-size:14px">${esc(text).replace(/\n/g,'<br>')}</div>`;return {text,html}}
 async function protoMail(tid,mid){const t=T(tid),m=MTG(tid,mid);if(!m)return;const subj=`Protokoll: ${m.title} (${fmt(m.date)})`,name=protoName(t,m),{text,html}=protoMailBody(t,m);
   if(DESK){toast('Mail-Entwurf wird vorbereitet …');const x=await API().mail_draft(subj,text,html,name,protoDoc(t,m,false));
