@@ -362,6 +362,20 @@ class Api:
         except Exception as e:
             return {"ok": False, "error": str(e)}
 
+    def open_temp(self, text, suffix):
+        """Text als temporäre Datei ablegen und mit dem Standardprogramm öffnen (z. B. .eml → Outlook-Entwurf)."""
+        suffix = str(suffix or "").lower()
+        if suffix not in (".eml", ".html", ".txt"):
+            return {"ok": False, "error": "Dateityp nicht erlaubt."}
+        try:
+            fd, p = tempfile.mkstemp(prefix="Cockpit-Protokoll_", suffix=suffix)
+            with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+                f.write(text)
+            start_file(p)
+            return {"ok": True, "path": p}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
     def open_html(self, html):
         """Bericht im Standardbrowser öffnen (dort drucken bzw. als PDF speichern)."""
         fd, p = tempfile.mkstemp(prefix="Cockpit-Bericht_", suffix=".html")
