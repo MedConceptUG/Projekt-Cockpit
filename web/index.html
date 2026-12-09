@@ -1041,8 +1041,7 @@ function editTodo(id,pre={}){if(id||!pre.start)UI.newRows=null;
     <label>Fällig bis<input type="date" id="f_due" value="${t.due||''}"></label>
     <label>Status<select id="f_status">${opts(STATUS,t.status)}</select></label>
     <label>Priorität<select id="f_prio">${opts(PRIO,t.prio)}</select></label>
-    <label class="full">Notizen / Dokumentation<textarea id="f_notes" rows="3">${esc(t.notes)}</textarea></label>${stepsBox(t)}
-    <label class="full">Verteiler für Protokolle <span class="muted" style="font-size:11px">(Kürzel aus dem Adressbuch oder E-Mail-Adressen, mit ; getrennt)</span><input id="f_mailTo" value="${esc(t.mailTo||'')}"></label>${linksBox(t.links)}${rel}</div>`,
+    <label class="full">Notizen / Dokumentation<textarea id="f_notes" rows="3">${esc(t.notes)}</textarea></label>${stepsBox(t)}${linksBox(t.links)}${rel}</div>`,
   [...(id?[{l:'Löschen',c:'danger left',f:()=>delTodo(id)}]:[]),{l:'Abbrechen',f:closeModal},{l:'Speichern',c:'pri',f:()=>saveTodo(id)}]);
   fillEvSel(t.eventId,t.endEventId||'');renderLE();renderCE();
 }
@@ -1059,7 +1058,7 @@ function newRoleEvent(t,role){const st=role==='st',d=st?(t.start||t.due||TODAY()
 function duringEvent(tid){const t=T(tid);if(!t)return;const d=t.start&&t.start>TODAY()?t.start:(t.due&&t.due<TODAY()?t.due:TODAY());editEvent(null,{projectIds:[...pids(t)],deptId:t.deptId||'',date:d,type:'telefonat',todoId:tid})}
 function saveTodo(id){
   const title=$('#f_title').value.trim();if(!title){toast('Bitte beschreiben, was zu tun ist.');return}
-  const d={title,projectIds:selP(),deptId:$('#f_deptId').value,eventId:$('#f_eventId').value,endEventId:$('#f_endEventId').value,who:$('#f_who').value.trim(),start:$('#f_start').value,due:$('#f_due').value,status:$('#f_status').value,prio:+$('#f_prio').value,notes:$('#f_notes').value,mailTo:$('#f_mailTo').value.trim(),links:LE.slice(),steps:JSON.parse(JSON.stringify(CE))};
+  const d={title,projectIds:selP(),deptId:$('#f_deptId').value,eventId:$('#f_eventId').value,endEventId:$('#f_endEventId').value,who:$('#f_who').value.trim(),start:$('#f_start').value,due:$('#f_due').value,status:$('#f_status').value,prio:+$('#f_prio').value,notes:$('#f_notes').value,links:LE.slice(),steps:JSON.parse(JSON.stringify(CE))};
   if(d.start&&d.due&&d.start>d.due){toast('Start liegt nach Fälligkeit.');return}
   if(d.eventId&&d.eventId!=='__new'&&d.eventId===d.endEventId){toast('Start- und Abschluss-Event müssen verschieden sein.');return}
   const cv=ckValidate(d.steps);if(cv){toast(cv);return}
@@ -1951,20 +1950,17 @@ function meetingDlg(tid){const t=T(tid);if(!t)return;normSteps(t);
    <label>Art / Ort<input id="m_place" placeholder="z. B. Teambesprechung, Raum 2, Teams"></label>
    <label class="full">Titel<input id="m_title" value="${esc('Besprechung: '+t.title)}"></label>
    <label class="full">Teilnehmer<input id="m_part" value="${esc(ppl.join(', '))}" placeholder="Kürzel oder Namen, mit Komma getrennt"></label>
-   <label class="full">Verteiler für die E-Mail<input id="m_mail" value="${esc(t.mailTo||'')}" placeholder="Kürzel aus dem Adressbuch oder E-Mail-Adressen, mit ; getrennt" oninput="mtMailHint()"><span id="m_mhint" style="font-size:11.5px"></span></label>
    <div class="full"><div class="mth">Punkte (Checkliste des ToDos) – Status, Wer, Termin und Notiz aus dieser Besprechung</div><div id="m_items"></div>
      <div class="ckadd"><input id="m_new" placeholder="Neuer Punkt aus der Besprechung + Enter" onkeydown="if(event.key==='Enter'){event.preventDefault();mtAdd()}"><button class="sm" onclick="mtAdd()">＋</button></div></div>
    <label class="full">Allgemeines / Beschlüsse (wird auch an die Notizen des ToDos angehängt)<textarea id="m_gen" rows="3"></textarea></label>
    <label>Nächste Besprechung<input type="date" id="m_next"></label>
    <label>Protokoll geführt von<input id="m_by" value="${esc(S.meta.user||'')}"></label>
    <label class="chk full" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="m_ev" checked style="width:auto"> Besprechung als 👥-Event im Balken eintragen (und ggf. die nächste als geplantes Event)</label></div>`,
-  [{l:'Abbrechen',f:closeModal},{l:'Speichern',f:()=>mtSave(false)},{l:'Speichern & per E-Mail senden',c:'pri',f:()=>mtSave(true)}]);
-  $('.dlg').classList.add('wide');mtRender();mtMailHint();placeDlg()}
+  [{l:'Abbrechen',f:closeModal},{l:'Speichern',f:()=>mtSave(false)},{l:'Speichern & als Mail öffnen',c:'pri',f:()=>mtSave(true)}]);
+  $('.dlg').classList.add('wide');mtRender();placeDlg()}
 function mtRow(i){return i<MT.items.length?MT.items[i]:null}
 function mtSet(i,k,v){const r=mtRow(i);if(!r)return;r[k]=v;if(k==='state')mtRender()}
 function mtAdd(){const el=$('#m_new'),v=el.value.trim();if(!v)return;MT.items.push({sid:'',title:v,req:false,state:'offen',orig:'offen',who:'',due:'',note:''});el.value='';mtRender();el.focus()}
-function mtMailHint(){const h=$('#m_mhint');if(!h)return;const r=mailsOf($('#m_mail').value);
-  h.innerHTML=r.ok.length||r.miss.length?`<span class="muted">${r.ok.length} Adresse(n)</span>${r.miss.length?` · <span class="late">ohne E-Mail: ${esc(r.miss.join(', '))}</span> <span class="muted">(im Adressbuch unter Einstellungen hinterlegen)</span>`:''}`:''}
 function mtRender(){const el=$('#m_items');if(!el)return;const t=T(MT.tid);
   el.innerHTML=MT.items.length?MT.items.map((r,i)=>{const s=r.sid&&t.steps.find(x=>x.id===r.sid),ns=stNotes(s),last=ns[ns.length-1],fixed=r.orig==='risk'||r.orig==='na';
     return `<div class="mtrow st-${r.state}"><div class="mtl1"><span class="ckn">${i+1}.</span><select onchange="mtSet(${i},'state',this.value)" ${fixed?'disabled title="Im ToDo bearbeiten"':''}>${(fixed?[r.state]:['offen','ok']).map(k=>`<option value="${k}" ${r.state===k?'selected':''}>${CKST[k]}</option>`).join('')}</select>
@@ -1979,10 +1975,10 @@ function mtSave(mail){const t=T(MT.tid);if(!t)return;const date=$('#m_date').val
     if(!s){s={id:uid(),title:r.title,req:false,state:'offen',doneAt:null,links:[],note:'',risk:null,na:'',who:'',due:'',notes:[]};t.steps.push(s);r.sid=s.id}
     if(s.state!==r.state&&(r.state==='ok'||r.state==='offen')&&s.state!=='risk'&&s.state!=='na'){s.state=r.state;s.doneAt=r.state==='ok'?date:null}
     s.who=r.who;s.due=r.due;if(r.note.trim())(s.notes=stNotes(s)).push({id:uid(),d:date,by,text:r.note.trim(),mid})});
-  const m={id:mid,date,title:$('#m_title').value.trim()||'Besprechung',place:$('#m_place').value.trim(),part:$('#m_part').value.trim(),mailTo:$('#m_mail').value.trim(),by,
+  const m={id:mid,date,title:$('#m_title').value.trim()||'Besprechung',place:$('#m_place').value.trim(),part:$('#m_part').value.trim(),by,
     general:$('#m_gen').value.trim(),next:$('#m_next').value,ts:new Date().toISOString(),status:t.status,start:t.start||'',due:t.due||'',
-    items:t.steps.map((s,i)=>({sid:s.id,nr:i+1,title:s.title,req:!!s.req,state:s.state,who:s.who||'',due:s.due||'',doneAt:s.doneAt||'',note:stNotes(s).filter(x=>x.mid===mid).map(x=>x.text).join('\n')}))};
-  t.mailTo=m.mailTo;
+    items:t.steps.map((s,i)=>({sid:s.id,nr:i+1,title:s.title,req:!!s.req,state:s.state,who:s.who||'',due:s.due||'',doneAt:s.doneAt||'',note:stNotes(s).filter(x=>x.mid===mid).map(x=>x.text).join('\n'),hist:stNotes(s).filter(x=>x.mid!==mid).map(x=>({d:x.d,by:x.by||'',text:x.text}))}))};
+  m.notes0=(t.notes||'').trim();
   if(m.general)t.notes=((t.notes||'').trim()?t.notes.trim()+'\n\n':'')+`[${fmt(date)} · ${m.title}]\n${m.general}`;
   if($('#m_ev').checked){const base={projectIds:[...pids(t)],projectId:t.projectId||'',deptId:t.deptId||'',phaseId:'',sig:'',who:t.who||'',causes:[],todoId:t.id,links:[],rows:t.rows?{...t.rows}:undefined};
     const ev={...base,id:uid(),created:TODAY(),date,type:'meeting',title:m.title,notes:m.general,meetingId:mid,done:date<=TODAY()};S.events.push(ev);m.eventId=ev.id;
@@ -1999,9 +1995,9 @@ function protoHtml(t,m){const c='padding:5px 8px;border-bottom:1px solid #e5e7eb
   <div style="font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:.5px">Besprechungsprotokoll</div>
   <div style="margin:2px 0 2px;font-size:19px;font-weight:700">${esc(m.title)}</div><div style="color:#6b7280;margin-bottom:10px">${fmtL(m.date)}${m.place?' · '+esc(m.place):''}</div>
   <table style="${tb}">${kv('Aufgabe (ToDo)',`<b>${esc(t.title)}</b>`)}${kv('Projekt',esc(pids(t).map(i=>P(i)?.name).join(', ')||'Allgemein'))}${kv('Abteilung',esc(D(t.deptId)?.name||''))}${kv('Verantwortlich',ppl(t.who))}
-   ${kv('Stand',`${fmt(m.start)} – ${fmt(m.due)} · ${esc(STATUS[m.status]||'')} · Checkliste ${dn}/${it.length} abgeschlossen`)}${kv('Teilnehmer',ppl(m.part))}${kv('Verteiler',ppl(m.mailTo))}${kv('Protokoll',esc(m.by))}</table>
-  ${it.length?`<div style="${h3}">${++n}. Punkte und Ergebnisse</div><table style="${tb}"><tr><th style="${h}">Nr</th><th style="${h}">Punkt</th><th style="${h}">Status</th><th style="${h}">Wer</th><th style="${h}">Termin</th><th style="${h};width:40%">Notiz / Ergebnis</th></tr>
-   ${it.map(x=>`<tr><td style="${c}">${x.nr}</td><td style="${c}">${esc(x.title)}${x.req?' <span style="color:#d4a017">★</span>':''}</td><td style="${c};white-space:nowrap;color:${x.state==='ok'?'#15803d':x.state==='risk'?'#d33b2c':'#1a1d23'}">${MST[x.state]||x.state}${x.state==='ok'&&x.doneAt?`<br><span style="color:#6b7280;font-size:11px">${fmt(x.doneAt)}</span>`:''}</td><td style="${c};white-space:nowrap"><b>${esc(initials(x.who||t.who||''))}</b></td><td style="${c};white-space:nowrap;${late(x)?'color:#d33b2c;font-weight:600':''}">${x.due?fmt(x.due):''}</td><td style="${c};white-space:pre-wrap">${esc(x.note||'')}</td></tr>`).join('')}</table>`:''}
+   ${kv('Zeitraum (Balken)',`${fmt(m.start)} – ${fmt(m.due)}`)}${kv('Status',`${esc(STATUS[m.status]||'')} · Checkliste ${dn}/${it.length} abgeschlossen`)}${kv('Notizen zum ToDo',m.notes0?`<span style="white-space:pre-wrap">${esc(m.notes0)}</span>`:'')}${kv('Teilnehmer',ppl(m.part))}${kv('Verteiler',ppl(m.mailTo))}${kv('Protokoll',esc(m.by))}</table>
+  ${it.length?`<div style="${h3}">${++n}. Punkte und Ergebnisse</div><table style="${tb}"><tr><th style="${h}">Nr</th><th style="${h}">Punkt</th><th style="${h}">Status</th><th style="${h}">Wer</th><th style="${h}">Termin</th><th style="${h};width:40%">Notizen (Verlauf · <b>diese Besprechung</b>)</th></tr>
+   ${it.map(x=>`<tr><td style="${c}">${x.nr}</td><td style="${c}">${esc(x.title)}${x.req?' <span style="color:#d4a017">★</span>':''}</td><td style="${c};white-space:nowrap;color:${x.state==='ok'?'#15803d':x.state==='risk'?'#d33b2c':'#1a1d23'}">${MST[x.state]||x.state}${x.state==='ok'&&x.doneAt?`<br><span style="color:#6b7280;font-size:11px">${fmt(x.doneAt)}</span>`:''}</td><td style="${c};white-space:nowrap"><b>${esc(initials(x.who||t.who||''))}</b></td><td style="${c};white-space:nowrap;${late(x)?'color:#d33b2c;font-weight:600':''}">${x.due?fmt(x.due):''}</td><td style="${c};white-space:pre-wrap">${(x.hist||[]).map(n=>`<div style="color:#6b7280;font-size:11.5px">${fmt(n.d)}${n.by?' '+esc(n.by):''}: ${esc(n.text)}</div>`).join('')}${x.note?`<div${(x.hist||[]).length?' style="margin-top:3px"':''}><b>${fmt(m.date)}:</b> ${esc(x.note)}</div>`:''}</td></tr>`).join('')}</table>`:''}
   ${m.general?`<div style="${h3}">${++n}. Allgemeines / Beschlüsse</div><div style="white-space:pre-wrap">${esc(m.general)}</div>`:''}
   ${it.length?`<div style="${h3}">${++n}. Offene Punkte</div>${op.length?`<table style="${tb}"><tr><th style="${h}">Nr</th><th style="${h}">Punkt</th><th style="${h}">Wer</th><th style="${h}">Termin</th></tr>${op.map(x=>`<tr><td style="${c}">${x.nr}</td><td style="${c}">${esc(x.title)}</td><td style="${c}"><b>${esc(initials(x.who||t.who||''))}</b></td><td style="${c};${late(x)?'color:#d33b2c;font-weight:600':''}">${x.due?fmt(x.due):'—'}</td></tr>`).join('')}</table>`:'<div>Keine offenen Punkte.</div>'}`:''}
   ${m.next?`<p style="margin-top:14px"><b>Nächste Besprechung:</b> ${fmtL(m.next)}</p>`:''}
@@ -2010,12 +2006,12 @@ function protoText(t,m){const it=m.items||[],L=[],ppl=v=>splitP(v).map(pName).jo
   L.push(`BESPRECHUNGSPROTOKOLL: ${m.title}`,`${fmtL(m.date)}${m.place?' · '+m.place:''}`,'',`Aufgabe: ${t.title}`,`Projekt: ${pids(t).map(i=>P(i)?.name).join(', ')||'Allgemein'}`,`Verantwortlich: ${ppl(t.who)||'—'}`,
     `Stand: ${fmt(m.start)} – ${fmt(m.due)} · ${STATUS[m.status]||''} · Checkliste ${it.filter(x=>x.state!=='offen').length}/${it.length}`);
   if(m.part)L.push(`Teilnehmer: ${ppl(m.part)}`);if(m.by)L.push(`Protokoll: ${m.by}`);
-  if(it.length){L.push('','PUNKTE UND ERGEBNISSE');it.forEach(x=>{L.push(`${x.nr}. ${MST[x.state]||x.state} – ${x.title}${x.who||t.who?' · '+initials(x.who||t.who):''}${x.due?' · Termin '+fmt(x.due):''}${x.state==='ok'&&x.doneAt?' · erledigt '+fmt(x.doneAt):''}`);if(x.note)L.push('   '+x.note.replace(/\n/g,'\n   '))})}
+  if(it.length){L.push('','PUNKTE UND ERGEBNISSE');it.forEach(x=>{L.push(`${x.nr}. ${MST[x.state]||x.state} – ${x.title}${x.who||t.who?' · '+initials(x.who||t.who):''}${x.due?' · Termin '+fmt(x.due):''}${x.state==='ok'&&x.doneAt?' · erledigt '+fmt(x.doneAt):''}`);(x.hist||[]).forEach(n=>L.push(`   ${fmt(n.d)}${n.by?' '+n.by:''}: ${n.text.replace(/\n/g,' ')}`));if(x.note)L.push(`   ${fmt(m.date)}: `+x.note.replace(/\n/g,'\n   '))})}
   if(m.general)L.push('','ALLGEMEINES / BESCHLÜSSE',m.general);
   const op=it.filter(x=>x.state==='offen');if(it.length){L.push('','OFFENE PUNKTE');op.length?op.forEach(x=>L.push(`${x.nr}. ${x.title} · ${initials(x.who||t.who||'')||'—'} · ${x.due?fmt(x.due):'ohne Termin'}`)):L.push('Keine offenen Punkte.')}
   if(m.next)L.push('',`Nächste Besprechung: ${fmtL(m.next)}`);L.push('','Erstellt mit Projekt-Cockpit');return L.join('\n')}
 function protoView(tid,mid){const t=T(tid),m=MTG(tid,mid);if(!m)return;
-  modal('Protokoll',`<div class="proto">${protoHtml(t,m)}</div>`,[{l:'Löschen',c:'danger left',f:()=>protoDel(tid,mid)},{l:'Schließen',f:closeModal},{l:'Kopieren',f:()=>protoCopy(tid,mid)},{l:'PDF',f:()=>protoPdf(tid,mid)},{l:'✉ E-Mail',c:'pri',f:()=>protoMail(tid,mid)}]);
+  modal('Protokoll',`<div class="proto">${protoHtml(t,m)}</div>`,[{l:'Löschen',c:'danger left',f:()=>protoDel(tid,mid)},{l:'Schließen',f:closeModal},{l:'Kopieren',f:()=>protoCopy(tid,mid)},{l:'PDF',f:()=>protoPdf(tid,mid)},{l:'✉ Als Mail öffnen',c:'pri',f:()=>protoMail(tid,mid)}]);
   $('.dlg').classList.add('wide');placeDlg()}
 async function protoDel(tid,mid){const t=T(tid),m=MTG(tid,mid);if(!m)return;if(!await askP(`Protokoll „${m.title}“ vom ${fmt(m.date)} löschen?\nDie Notizen dieser Besprechung an den Checklisten-Punkten werden ebenfalls entfernt.`))return;
   t.meetings=t.meetings.filter(x=>x.id!==mid);(t.steps||[]).forEach(s=>{if(s.notes)s.notes=s.notes.filter(n=>n.mid!==mid)});S.events.forEach(e=>{if(e.meetingId===mid)delete e.meetingId});
@@ -2023,30 +2019,30 @@ async function protoDel(tid,mid){const t=T(tid),m=MTG(tid,mid);if(!m)return;if(!
 async function protoCopy(tid,mid){const t=T(tid),m=MTG(tid,mid),html=protoHtml(t,m),txt=protoText(t,m);
   try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([txt],{type:'text/plain'})})]);toast('Protokoll kopiert – in Outlook/Word mit Strg+V einfügen.')}
   catch(e){try{await navigator.clipboard.writeText(txt);toast('Protokoll als Text kopiert.')}catch(e2){toast('Kopieren nicht möglich.')}}}
-function protoPdf(tid,mid){const t=T(tid),m=MTG(tid,mid);
-  const h=`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Protokoll ${esc(m.title)} ${m.date}</title><style>@page{size:A4;margin:14mm}body{margin:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}@media screen{body{padding:20px;background:#f3f4f6}body>div{background:#fff;padding:24px;margin:auto;box-shadow:0 1px 3px rgba(0,0,0,.15)}}</style></head><body>${protoHtml(t,m)}<script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`;
-  if(DESK){API().open_html(h);toast('Protokoll im Browser geöffnet – „Als PDF speichern“ wählen.')}else{const w=window.open('','_blank');if(w){w.document.write(h);w.document.close()}else download(`Protokoll_${m.date}.html`,h,'text/html')}}
+function protoDoc(t,m,autoPrint){return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Protokoll ${esc(m.title)} ${m.date}</title><style>@page{size:A4;margin:14mm}body{margin:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}@media screen{body{padding:20px;background:#f3f4f6}body>div{background:#fff;padding:24px;margin:auto;box-shadow:0 1px 3px rgba(0,0,0,.15)}}</style></head><body>${protoHtml(t,m)}${autoPrint?'<script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script>':''}</body></html>`}
+const protoName=(t,m)=>`Protokoll_${m.date}_${trunc(m.title.replace(/^Besprechung:\s*/,''),40).replace(/[^\wäöüÄÖÜß-]+/g,'_').replace(/_+$/,'')}`;
+async function protoPdf(tid,mid){const t=T(tid),m=MTG(tid,mid);
+  if(DESK){toast('PDF wird erzeugt …');const r=await API().save_pdf(protoName(t,m)+'.pdf',protoDoc(t,m,false));
+    if(r&&r.ok){toast('PDF gespeichert: '+baseName(r.path),'Öffnen',()=>openLink(r.path));return}if(r&&!r.nopdf){if(r.error)toast('PDF nicht gespeichert: '+r.error);return}
+    API().open_html(protoDoc(t,m,true));toast('Protokoll im Browser geöffnet – „Als PDF speichern“ wählen.');return}
+  const w=window.open('','_blank');if(w){w.document.write(protoDoc(t,m,true));w.document.close()}else download(protoName(t,m)+'.html',protoDoc(t,m,true),'text/html')}
 const b64wrap=s=>s.replace(/.{1,76}/g,'$&\r\n');
-function protoEml(t,m,to){const subj=`Protokoll: ${m.title} (${fmt(m.date)})`,b='=_pc_'+uid();
-  const html=`<!doctype html><html><head><meta charset="utf-8"></head><body>${protoHtml(t,m)}</body></html>`;
-  return [`To: ${to.join(', ')}`,`Subject: =?UTF-8?B?${utf8b64(subj)}?=`,'X-Unsent: 1','MIME-Version: 1.0',`Content-Type: multipart/alternative; boundary="${b}"`,'',
-    `--${b}`,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',b64wrap(utf8b64(protoText(t,m))),
-    `--${b}`,'Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',b64wrap(utf8b64(html)),`--${b}--`,''].join('\r\n')}
-async function protoMail(tid,mid,how){const t=T(tid),m=MTG(tid,mid);if(!m)return;const r=mailsOf(m.mailTo);
-  if(!how){modal('Protokoll per E-Mail',`<div class="form"><div class="full">An: ${r.ok.length?esc(r.ok.join(', ')):'<span class="late">noch keine Adresse</span>'}</div>
-     ${r.miss.length?`<div class="full late" style="font-size:12.5px">Ohne E-Mail-Adresse: ${esc(r.miss.join(', '))} – im Adressbuch (Einstellungen) hinterlegen.</div>`:''}
-     <div class="full muted" style="font-size:12.5px"><b>E-Mail-Entwurf</b> öffnet das Protokoll formatiert in deinem Mailprogramm (Outlook) – nur noch prüfen und senden.${DESK?'':' Im Browser wird dazu eine .eml-Datei heruntergeladen – per Doppelklick öffnen.'}<br><b>Nur Text</b> öffnet eine neue Mail mit dem Protokoll als einfachem Text (falls der Entwurf nicht klappt).</div></div>`,
-    [{l:'Abbrechen',f:closeModal},{l:'Nur Text',f:()=>protoMail(tid,mid,'txt')},{l:'E-Mail-Entwurf öffnen',c:'pri',f:()=>protoMail(tid,mid,'eml')}]);return}
-  closeModal();
-  if(how==='eml'){const eml=protoEml(t,m,r.ok),name=`Protokoll_${m.date}_${trunc(t.title,30).replace(/[^\wäöüÄÖÜß-]+/g,'_')}.eml`;
-    if(DESK){const x=await API().open_temp(eml,'.eml');if(!x||!x.ok){toast('E-Mail-Entwurf konnte nicht geöffnet werden'+(x&&x.error?': '+x.error:'')+' – „Nur Text“ versuchen.');return}toast('E-Mail-Entwurf geöffnet – im Mailprogramm prüfen und senden.')}
-    else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([eml],{type:'message/rfc822'}));a.download=name;a.click();toast('E-Mail-Entwurf (.eml) heruntergeladen – per Doppelklick in Outlook öffnen und senden.')}}
-  else{let body=protoText(t,m);if(body.length>1800)body=body.slice(0,1800)+'\n… (gekürzt – vollständig als PDF oder über „E-Mail-Entwurf“)';
-    const u=`mailto:${r.ok.map(encodeURIComponent).join(';')}?subject=${encodeURIComponent(`Protokoll: ${m.title} (${fmt(m.date)})`)}&body=${encodeURIComponent(body)}`;
-    if(DESK)API().open_path(u);else location.href=u}
-  m.mailed=new Date().toISOString();commit('Protokoll versendet','todo',t,`${t.title} – Protokoll „${m.title}“ vom ${fmt(m.date)} an ${r.ok.join(', ')||'—'}`)}
+function protoMailBody(t,m){const op=(m.items||[]).filter(x=>x.state==='offen');
+  const text=[`Hallo zusammen,`,'',`anbei das Protokoll der Besprechung „${m.title}“ vom ${fmtL(m.date)}.`,...(op.length?['','Offene Punkte:',...op.map(x=>`– ${x.title} · ${initials(x.who||t.who||'')||'—'} · ${x.due?'bis '+fmt(x.due):'ohne Termin'}`)]:[]),...(m.next?['',`Nächste Besprechung: ${fmtL(m.next)}`]:[]),'','Viele Grüße',m.by||S.meta.user||''].join('\n');
+  const html=`<div style="font-family:'Segoe UI',Arial,sans-serif;font-size:14px">${esc(text).replace(/\n/g,'<br>')}</div>`;return {text,html}}
+async function protoMail(tid,mid){const t=T(tid),m=MTG(tid,mid);if(!m)return;const subj=`Protokoll: ${m.title} (${fmt(m.date)})`,name=protoName(t,m),{text,html}=protoMailBody(t,m);
+  if(DESK){toast('Mail-Entwurf wird vorbereitet …');const x=await API().mail_draft(subj,text,html,name,protoDoc(t,m,false));
+    if(!x||!x.ok){toast('Mail-Entwurf konnte nicht geöffnet werden'+(x&&x.error?': '+x.error:'')+' – Protokoll als PDF speichern und selbst anhängen.');return}
+    toast(x.pdf?'Mail-Entwurf mit dem Protokoll als PDF geöffnet – Empfänger eintragen und senden.':'Mail-Entwurf geöffnet (Protokoll als HTML-Anhang, PDF war nicht möglich).')}
+  else{const b='=_pc_'+uid(),att=protoDoc(t,m,false);
+    const eml=['MIME-Version: 1.0',`Subject: =?UTF-8?B?${utf8b64(subj)}?=`,'X-Unsent: 1',`Content-Type: multipart/mixed; boundary="${b}"`,'',
+      `--${b}`,'Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',b64wrap(utf8b64(`<!doctype html><html><head><meta charset="utf-8"></head><body>${html}</body></html>`)),
+      `--${b}`,`Content-Type: text/html; charset=UTF-8; name="${name}.html"`,`Content-Disposition: attachment; filename="${name}.html"`,'Content-Transfer-Encoding: base64','',b64wrap(utf8b64(att)),`--${b}--`,''].join('\r\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([eml],{type:'message/rfc822'}));a.download=name+'.eml';a.click();
+    toast('Mail-Entwurf (.eml) heruntergeladen – per Doppelklick öffnen, Empfänger eintragen, senden.')}
+  m.mailed=new Date().toISOString();commit('Protokoll als Mail','todo',t,`${t.title} – Protokoll „${m.title}“ vom ${fmt(m.date)} als Mail-Entwurf geöffnet`)}
 function meetList(x){const L=(x.meetings||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));
-  return L.length?L.map(m=>`<div class="lnk" onclick="protoView('${x.id}','${m.id}')"><span>📝</span><span style="flex:1">${esc(m.title)}<br><span class="muted" style="font-size:11.5px">${fmt(m.date)} · ${(m.items||[]).filter(i=>i.note).length} Punkt-Notiz(en)${m.mailed?' · ✉ versendet':''}</span></span></div>`).join(''):'<span class="muted">— noch keine</span>'}
+  return L.length?L.map(m=>`<div class="lnk" onclick="protoView('${x.id}','${m.id}')"><span>📝</span><span style="flex:1">${esc(m.title)}<br><span class="muted" style="font-size:11.5px">${fmt(m.date)} · ${(m.items||[]).filter(i=>i.note).length} Punkt-Notiz(en)${m.mailed?' · ✉ als Mail':''}</span></span></div>`).join(''):'<span class="muted">— noch keine</span>'}
 function stNoteLine(s){const ns=stNotes(s);if(!ns.length)return '';const l=ns[ns.length-1];
   return `<div class="cknote" title="${esc(ns.map(n=>fmt(n.d)+(n.by?' '+n.by:'')+': '+n.text).join('\n'))}">💬 ${fmt(l.d)}: ${esc(trunc(l.text,90))}${ns.length>1?` <span class="muted">(+${ns.length-1})</span>`:''}</div>`}
 function renderDrawer(){
@@ -2134,11 +2130,10 @@ function about(){modal('Über Projekt-Cockpit',`<div style="line-height:1.6">
   <p>Herausgeber: MedConcept UG (haftungsbeschränkt)<br>Quellcode, Downloads, Fragen &amp; Ideen: <a onclick="openLink('${REPO_URL}')">${REPO_URL.replace('https://','')}</a></p>
   <p class="muted" style="font-size:12px">Verwendete Komponenten: SheetJS (Apache-2.0), pywebview (BSD-3) u. a. – siehe THIRD-PARTY-NOTICES.md.</p></div>`,[{l:'Schließen',c:'pri',f:closeModal}])}
 function settings(){modal('Einstellungen',`<div class="form"><label class="full">Dein Name (erscheint im Protokoll unter „Wer“)<input id="f_user" value="${esc(S.meta.user||'')}"></label>
-  <label class="full">Adressbuch für Protokoll-Mails <span class="muted" style="font-size:11px">(je Zeile: Kürzel; Name; E-Mail)</span><textarea id="f_addr" rows="4" placeholder="JMA; Jan Muster; jan.muster@firma.de">${esc(addrList().map(a=>[a.code,a.name,a.mail].join('; ')).join('\n'))}</textarea></label>
   ${DESK?`<div class="full rel" id="diag">Diagnose wird geladen …</div>`:''}
   <div class="full rel">Daten: ${S.projects.length} Projekte · ${S.depts.length} Abteilungen · ${S.events.length} Events · ${S.todos.length} ToDos · ${S.log.length} Protokolleinträge</div>
   <div class="full btnrow"><button class="danger" onclick="resetAll()">Alle Daten löschen…</button><button onclick="closeModal();seedDemo();persist();render()">Beispieldaten laden</button></div></div>`,
-  [{l:'Schließen',f:closeModal},{l:'Speichern',c:'pri',f:()=>{S.meta.user=$('#f_user').value.trim()||'Ich';S.addr=$('#f_addr').value.split(/\n/).map(l=>l.split(/\s*[;\t]\s*/).map(x=>x.trim())).filter(a=>a.some(Boolean)).map(([code,name,mail])=>{if(!mail&&/@/.test(name||'')){mail=name;name=''}return {code:code||'',name:name||'',mail:mail||''}});closeModal();persist();render()}}]);if(DESK)fillDiag()}
+  [{l:'Schließen',f:closeModal},{l:'Speichern',c:'pri',f:()=>{S.meta.user=$('#f_user').value.trim()||'Ich';closeModal();persist();render()}}]);if(DESK)fillDiag()}
 async function resetAll(demo){if(!await askP(demo?'Beispieldaten entfernen und mit leerem Cockpit starten? (Abteilungen bleiben erhalten)':'Wirklich ALLE Projekte, Events, ToDos und das Protokoll löschen?'))return;
   const depts=S.depts,types=S.types,tpls=S.templates;load({meta:{user:S.meta.user},types,templates:tpls});if(demo)S.depts=depts;UI.pf=[];UI.df=[];UI.sel=null;closeModal();commit('neu gestartet','system',null,demo?'Beispieldaten entfernt':'Alle Daten gelöscht')}
 function help(){modal('Kurzanleitung',`<div class="help">
@@ -2146,7 +2141,7 @@ function help(){modal('Kurzanleitung',`<div class="help">
  <p><b>Events im ToDo:</b> Ein ToDo hat ein <b>▶ Start-Event</b> (löst es aus), beliebige <b>● Events während</b> (Telefonat, Mail, Zwischenergebnis) und ein <b>■ Abschluss-Event</b>. Alle erscheinen als Symbole <i>im</i> Balken: ▶ am Anfang, ■ am Ende, ● am jeweiligen Tag. <b>Einfügen:</b> in der Leiste „Event einfügen“ über dem Gantt ein Symbol greifen und in den Balken ziehen – es landet an dem Tag, an dem du loslässt; danach Titel und Beschreibung eintragen. An eine freie Stelle gezogen wird es ein freies Event. <b>Symbol im Balken ziehen:</b> innerhalb des Balkens = Tag verschieben; auf ein anderes ToDo = verbinden; an eine freie Stelle = daraus wird ein <b>neues ToDo</b> (Balken ab dem Tag, verknüpft mit dem Event). <b>Event-Symbol mit der Maus ziehen</b> = Verbindung von diesem Event zu einem anderen ToDo (z. B. eine parallele Maßnahme) oder Event; umgekehrt den kleinen Kreis rechts am Balken auf ein Event-Symbol ziehen (z. B. zurück zur Freigabe). Ein Event kann zugleich Abschluss des einen und Start des nächsten ToDos sein (z. B. Einkauf „Beauftragung“ ■ „Bestellung liegt vor“ ▶ QM „Erstbemusterung“ ■ „Warenfreigabe“) – der Pfeil läuft dann vom Ende des einen zum Anfang des anderen Balkens. <b>Gestrichelt</b> = geplant, durchgezogen = eingetreten. Geplante Events wandern mit dem Balken (Start = Balkenanfang, Abschluss = Balkenende) und ziehen gekoppelte ToDos mit; eingetretene bleiben fest. Tritt ein Abschluss-Event ein (✓ in der Detail-Leiste oder „Eingetreten“ im Event), ist das ToDo automatisch erledigt – sofern keine Pflichtpunkte offen sind. Umgekehrt: ToDo erledigt → sein Abschluss-Event tritt heute ein. Events ohne ToDo bleiben eigene Symbole in der Swimlane.</p>
  <p><b>Projekt oder allgemein:</b> Fast alles wirkt in Projekte hinein – ein Event oder ToDo kann deshalb <b>mehreren Projekten</b> zugeordnet sein (⧉ im Gantt) und erscheint in jedem davon. Ohne Projekt landet es unter <i>Allgemein</i> (Schulungen, allgemeine Besprechungen).</p>
  <p><b>Symbole & Signal:</b> Das Symbol zeigt, <i>was</i> passiert ist (📧 📞 📦 …). Ob etwas brennt, zeigt die Farbe: <b class="late">roter Ring</b> = kritisch, pulsierend mit „!“ = kritisch und noch keine Maßnahme, gestrichelt = abgestellt (direkte Maßnahmen erledigt oder Freigabe/Befund eingetreten), grüner Ring = positiv. „⚠ Fokus: Kritisches“ blendet alles andere aus. Symbole und Bewertung pflegst du unter „Projekte & Abteilungen“.</p>
- <p><b>Besprechungen / Protokolle:</b> Im Seitenpanel eines ToDos „＋ Protokoll“: Die Checkliste ist die Tagesordnung – je Punkt Status, Wer, Termin und eine Notiz aus der Besprechung. Die Notizen bleiben mit Datum am Punkt gespeichert (💬), „Allgemeines / Beschlüsse“ wird an die Notizen des ToDos angehängt, die Besprechung erscheint als 👥 im Balken. Das Protokoll lässt sich jederzeit wieder öffnen, als PDF speichern, kopieren oder per „✉ E-Mail“ als fertiger Entwurf an den Verteiler schicken. Kürzel → E-Mail-Adressen im Adressbuch unter Einstellungen.</p>
+ <p><b>Besprechungen / Protokolle:</b> Im Seitenpanel eines ToDos „＋ Protokoll“: Die Checkliste ist die Tagesordnung – je Punkt Status, Wer, Termin und eine Notiz aus der Besprechung. Die Notizen bleiben mit Datum am Punkt gespeichert (💬), „Allgemeines / Beschlüsse“ wird an die Notizen des ToDos angehängt, die Besprechung erscheint als 👥 im Balken. Das Protokoll lässt sich jederzeit wieder öffnen, als PDF speichern, kopieren oder mit „✉ Als Mail öffnen“ als PDF-Anhang in einem neuen Mail-Entwurf öffnen – Empfänger trägst du dort aus Outlook ein.</p>
  <p><b>Checkliste:</b> Im ToDo eigene Punkte in Reihenfolge anlegen (! am Anfang = Pflicht ★) oder eine Vorlage laden. Jeder Punkt kann eigene Dokumente haben: Punkt anklicken, dann 📎, ⎘ (Einfügen), Strg+V oder Datei darauf ziehen. Status je Punkt: ☐ offen · ☑ erledigt · – n. a. (mit Begründung) · ⚠ übergangen. <b>Übergehen</b> ist eine bewusste Abweichung: Begründung, mögliche Folge und „akzeptiert von“ sind Pflicht; das ToDo trägt dann ein rotes ⚠ mit der Anzahl übergangener Punkte, und die Entscheidung bleibt mit Datum in Checkliste und Historie nachvollziehbar. Ein ToDo „Nachholen“ entsteht nur auf Wunsch (Häkchen im Punkt oder „＋ Nachhol-ToDo“ in der Detail-Leiste); ist es erledigt, wird das ⚠ grau. Ein ToDo lässt sich erst erledigen, wenn alle Pflichtpunkte erledigt, n. a. oder übergangen sind. Vorlagen pflegst du unter „Projekte & Abteilungen“.</p>
  <p><b>Dateien verknüpfen per Kopieren:</b> Im Explorer Dateien markieren und <b>Strg+C</b>, dann im Cockpit ein ToDo/Event anklicken (oder dessen Bearbeiten-Dialog öffnen) und <b>Strg+V</b>.</p>
  <p><b>Links:</b> ToDos, Events und Projekte können Links zu Dateien (Word, Excel, PDF, CAD …), Ordnern, Outlook-Mails (.msg) und Webseiten haben – im Bearbeiten-Dialog, in der Detail-Leiste (＋ Datei / ＋ Ordner) oder im Desktop-Programm einfach per Drag & Drop aus dem Explorer auf ein Element. 📎 öffnet den Link direkt im passenden Programm, 📂 zeigt die Datei im Explorer. Nicht mehr gefundene Dateien werden rot durchgestrichen. In der Browser-Version kopiert ein Klick den Pfad (Win+R → einfügen → Enter), weil Browser keine lokalen Dateien öffnen dürfen.</p>

@@ -376,6 +376,92 @@ class Api:
         except Exception as e:
             return {"ok": False, "error": str(e)}
 
+    # ---------- Protokolle: PDF und Mail-Entwurf ----------
+    @staticmethod
+    def _pdf_browser():
+        """Edge (auf Windows 10/11 immer vorhanden) bzw. Chrome/Chromium für den PDF-Druck."""
+        env = os.environ.get("COCKPIT_PDF_BROWSER")
+        if env and os.path.isfile(env):
+            return env
+        for k in ("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"):
+            base = os.environ.get(k)
+            if base:
+                for sub in (("Microsoft", "Edge", "Application", "msedge.exe"), ("Google", "Chrome", "Application", "chrome.exe")):
+                    c = os.path.join(base, *sub)
+                    if os.path.isfile(c):
+                        return c
+        for n in ("msedge", "google-chrome", "chromium", "chromium-browser", "chrome"):
+            c = shutil.which(n)
+            if c:
+                return c
+        return None
+
+    def _html_to_pdf(self, html):
+        exe = self._pdf_browser()
+        if not exe:
+            return None
+        d = tempfile.mkdtemp(prefix="Cockpit-PDF_")
+        src, out = os.path.join(d, "protokoll.html"), os.path.join(d, "protokoll.pdf")
+        try:
+            with open(src, "w", encoding="utf-8") as f:
+                f.write(html)
+            args = [exe, "--headless", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--no-pdf-header-footer",
+                    "--print-to-pdf-no-header", "--user-data-dir=" + os.path.join(d, "profil"), "--print-to-pdf=" + out,
+                    "file:///" + src.replace("\\", "/").lstrip("/")]
+            if not IS_WIN and hasattr(os, "geteuid") and os.geteuid() == 0:
+                args.insert(1, "--no-sandbox")
+            kw = {"creationflags": 0x08000000} if IS_WIN else {}  # CREATE_NO_WINDOW
+            subprocess.run(args, timeout=90, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw)
+            if os.path.isfile(out) and os.path.getsize(out) > 0:
+                with open(out, "rb") as f:
+                    return f.read()
+        except Exception as e:
+            log.warning("PDF-Erzeugung fehlgeschlagen: %s", e)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+        return None
+
+    def save_pdf(self, name, html):
+        """Protokoll direkt als PDF speichern (Speichern-Dialog)."""
+        pdf = self._html_to_pdf(html)
+        if not pdf:
+            return {"ok": False, "nopdf": True}
+        p = self._save_dialog(name, ("PDF (*.pdf)",))
+        if not p:
+            return {"ok": False}
+        if not p.lower().endswith(".pdf"):
+            p += ".pdf"
+        try:
+            with open(p, "wb") as f:
+                f.write(pdf)
+            return {"ok": True, "path": p}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+    def mail_draft(self, subject, text, html, att_name, att_html):
+        """Mail-Entwurf (.eml, ungesendet) mit dem Protokoll als PDF-Anhang im Mailprogramm öffnen – Empfänger trägt man dort ein."""
+        from email.message import EmailMessage
+        from email import policy
+        try:
+            msg = EmailMessage()
+            msg["Subject"] = subject
+            msg["X-Unsent"] = "1"
+            msg.set_content(text)
+            if html:
+                msg.add_alternative(html, subtype="html")
+            pdf = self._html_to_pdf(att_html)
+            if pdf:
+                msg.add_attachment(pdf, maintype="application", subtype="pdf", filename=att_name + ".pdf")
+            else:
+                msg.add_attachment(att_html.encode("utf-8"), maintype="text", subtype="html", filename=att_name + ".html")
+            fd, p = tempfile.mkstemp(prefix="Cockpit-Protokoll_", suffix=".eml")
+            with os.fdopen(fd, "wb") as f:
+                f.write(msg.as_bytes(policy=policy.SMTP))
+            start_file(p)
+            return {"ok": True, "pdf": bool(pdf), "path": p}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
     def open_html(self, html):
         """Bericht im Standardbrowser öffnen (dort drucken bzw. als PDF speichern)."""
         fd, p = tempfile.mkstemp(prefix="Cockpit-Bericht_", suffix=".html")
