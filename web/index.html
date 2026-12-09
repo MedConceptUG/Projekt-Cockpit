@@ -1980,21 +1980,21 @@ const stNotes=s=>s&&Array.isArray(s.notes)?s.notes:[];
 const fmtL=d=>d?new Date(d+'T12:00:00').toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}):'';
 const MST={offen:'☐ offen',ok:'☑ erledigt',na:'⊘ n. a.',risk:'⚠ übergangen'};
 let MT=null;
-function meetingDlg(tid){const t=T(tid);if(!t)return;normSteps(t);
-  const ppl=[...new Set([t.who,...t.steps.map(s=>s.who)].flatMap(splitP))];
-  MT={tid,items:t.steps.map(s=>({sid:s.id,title:s.title,req:!!s.req,state:s.state,orig:s.state,who:s.who||'',due:s.due||'',note:''}))};
-  modal('Besprechung / Protokoll',`<div class="form">
+function meetingDlg(tid,mid){const t=T(tid);if(!t)return;normSteps(t);const em=mid?MTG(tid,mid):null;
+  const ppl=em?splitP(em.part):[...new Set([t.who,...t.steps.map(s=>s.who)].flatMap(splitP))];
+  MT={tid,edit:em?em.id:null,items:t.steps.map(s=>{const own=em?stNotes(s).filter(n=>n.mid===em.id):[];return {sid:s.id,title:s.title,req:!!s.req,state:s.state,orig:s.state,who:s.who||'',due:s.due||'',note:own.map(n=>n.text).join('\n'),imgs:own.flatMap(n=>n.imgs||[])}})};
+  modal(em?'Protokoll überarbeiten':'Besprechung / Protokoll',`<div class="form">
    <div class="full rel">ToDo: <b>${esc(t.title)}</b> · ${esc(pids(t).map(i=>P(i)?.name).join(', ')||'Allgemein')} · ${fmt(t.start)} – ${fmt(t.due)} · Wer: ${esc(t.who||'—')}</div>
-   <label>Datum<input type="date" id="m_date" value="${TODAY()}"></label>
-   <label>Art / Ort<input id="m_place" placeholder="z. B. Teambesprechung, Raum 2, Teams"></label>
-   <label class="full">Titel<input id="m_title" value="${esc('Besprechung: '+t.title)}"></label>
+   <label>Datum<input type="date" id="m_date" value="${em?em.date:TODAY()}"></label>
+   <label>Art / Ort<input id="m_place" value="${esc(em?em.place||'':'')}" placeholder="z. B. Teambesprechung, Raum 2, Teams"></label>
+   <label class="full">Titel<input id="m_title" value="${esc(em?em.title:'Besprechung: '+t.title)}"></label>
    <label class="full">Teilnehmer<input id="m_part" value="${esc(ppl.join(', '))}" placeholder="Kürzel oder Namen, mit Komma getrennt"></label>
    <div class="full"><div class="mth">Punkte (Checkliste des ToDos) – Status, Wer, Termin und Notiz aus dieser Besprechung</div><div id="m_items"></div>
      <div class="ckadd"><input id="m_new" placeholder="Neuer Punkt aus der Besprechung + Enter" onkeydown="if(event.key==='Enter'){event.preventDefault();mtAdd()}"><button class="sm" onclick="mtAdd()">＋</button></div></div>
-   <label class="full">Notiz zum ToDo (wird mit Datum an die Notizen des ToDos angehängt)<textarea id="m_gen" rows="3"></textarea></label>
-   <label class="full">Protokoll geführt von<input id="m_by" value="${esc(S.meta.user||'')}"></label>
-   <label class="chk full" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="m_ev" checked style="width:auto"> Besprechung als 👥-Event im Balken eintragen</label></div>`,
-  [{l:'Abbrechen',f:closeModal},{l:'Speichern',f:()=>mtSave(false)},{l:'Speichern & als Mail öffnen',c:'pri',f:()=>mtSave(true)}]);
+   <label class="full">Notiz zum ToDo (wird mit Datum an die Notizen des ToDos angehängt)<textarea id="m_gen" rows="3">${esc(em?em.general||'':'')}</textarea></label>
+   <label class="full">Protokoll geführt von<input id="m_by" value="${esc(em?em.by||'':S.meta.user||'')}"></label>
+   <label class="chk full" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="m_ev" ${!em||em.eventId&&E(em.eventId)?'checked':''} style="width:auto"> Besprechung als 👥-Event im Balken eintragen</label></div>`,
+  [{l:'Abbrechen',f:closeModal},{l:'Speichern',f:()=>mtSave(false)},{l:'Speichern & als Mail öffnen',c:'pri',f:()=>mtSave(true)}]);if(em)$('#m_ev').closest('label').insertAdjacentHTML('afterend','<div class="full muted" style="font-size:12px">Die Notizen dieser Besprechung an den Punkten und an der ToDo-Notiz werden durch die neue Fassung ersetzt.</div>');
   $('.dlg').classList.add('wide');mtRender();placeDlg()}
 async function mtPaste(ev,i){const ids=await imgsFrom(ev);if(!ids.length)return;const r=MT.items[i];r.note=ev.target.value;(r.imgs=r.imgs||[]).push(...ids);mtRender();toast(ids.length+' Bild(er) eingefügt.')}
 const mtImgDel=(i,k)=>{MT.items[i].imgs.splice(k,1);mtRender()};
@@ -2010,22 +2010,30 @@ function mtRender(){const el=$('#m_items');if(!el)return;const t=T(MT.tid);
      ${last?`<div class="muted mtlast" title="${esc(ns.map(n=>fmt(n.d)+(n.by?' '+n.by:'')+': '+n.text).join('\n'))}">💬 zuletzt ${fmt(last.d)}: ${esc(trunc(last.text,90))}${ns.length>1?` (+${ns.length-1})`:''}</div>`:''}
      <textarea rows="2" placeholder="Notiz / Ergebnis zu diesem Punkt – mehrere Zeilen möglich, Bilder mit Strg+V" onchange="mtSet(${i},'note',this.value)" onpaste="mtPaste(event,${i})">${esc(r.note)}</textarea>${imgThumbs(r.imgs,'(k=>mtImgDel('+i+',k))')}<button class="ghost sm" style="margin-top:3px" onclick="imgPick(ids=>{(MT.items[${i}].imgs=MT.items[${i}].imgs||[]).push(...ids);mtRender()})">🖼 Bild</button></div>`}).join('')
    :'<div class="empty">Das ToDo hat noch keine Checkliste – Punkte hier unten anlegen; sie werden in die Checkliste übernommen.</div>'}
-function mtSave(mail){const t=T(MT.tid);if(!t)return;const date=$('#m_date').value||TODAY(),by=$('#m_by').value.trim()||S.meta.user||'',mid=uid();
+const genBlock=m=>m.general?`[${fmt(m.date)} · ${m.title}]\n${m.general}`:'';
+function mtSave(mail){const t=T(MT.tid);if(!t)return;const date=$('#m_date').value||TODAY(),by=$('#m_by').value.trim()||S.meta.user||'',old=MT.edit?MTG(t.id,MT.edit):null,mid=old?old.id:uid();
+  if(old){/* alte Fassung zurücknehmen: Punkt-Notizen, Block in der ToDo-Notiz, Protokoll-Eintrag */
+    t.steps.forEach(s=>{if(s.notes)s.notes=s.notes.filter(n=>n.mid!==mid)});const b=genBlock(old);
+    if(b&&t.notes){const n=t.notes;t.notes=n.includes('\n\n'+b)?n.replace('\n\n'+b,''):n.replace(b,'').trim()}
+    t.meetings=t.meetings.filter(x=>x.id!==mid)}
   MT.items.forEach(r=>{let s=r.sid&&t.steps.find(x=>x.id===r.sid);
     if(!s){s={id:uid(),title:r.title,req:false,state:'offen',doneAt:null,links:[],note:'',risk:null,na:'',who:'',due:'',notes:[]};t.steps.push(s);r.sid=s.id}
     if(s.state!==r.state&&(r.state==='ok'||r.state==='offen')&&s.state!=='risk'&&s.state!=='na'){s.state=r.state;s.doneAt=r.state==='ok'?date:null}
     s.who=r.who;s.due=r.due;if(r.note.trim()||(r.imgs||[]).length)(s.notes=stNotes(s)).push({id:uid(),d:date,by,text:r.note.trim(),imgs:(r.imgs||[]).slice(),mid})});
   const m={id:mid,date,title:$('#m_title').value.trim()||'Besprechung',place:$('#m_place').value.trim(),part:$('#m_part').value.trim(),by,
-    general:$('#m_gen').value.trim(),ts:new Date().toISOString(),status:t.status,start:t.start||'',due:t.due||'',
+    general:$('#m_gen').value.trim(),ts:old?old.ts:new Date().toISOString(),...(old?{edited:new Date().toISOString(),mailed:old.mailed}:{}),status:t.status,start:t.start||'',due:t.due||'',
     items:t.steps.map((s,i)=>({sid:s.id,nr:i+1,title:s.title,req:!!s.req,state:s.state,who:s.who||'',due:s.due||'',doneAt:s.doneAt||'',note:stNotes(s).filter(x=>x.mid===mid).map(x=>x.text).join('\n'),imgs:stNotes(s).filter(x=>x.mid===mid).flatMap(x=>x.imgs||[]),hist:stNotes(s).filter(x=>x.mid!==mid).map(x=>({d:x.d,by:x.by||'',text:x.text,imgs:x.imgs||[]}))}))};
   m.notes0=(t.notes||'').trim();m.evs=protoEvents(t,m);
-  if(m.general)t.notes=((t.notes||'').trim()?t.notes.trim()+'\n\n':'')+`[${fmt(date)} · ${m.title}]\n${m.general}`;
+  if(m.general)t.notes=((t.notes||'').trim()?t.notes.trim()+'\n\n':'')+genBlock(m);
   m.notes1=(t.notes||'').trim();
+  const oev=old&&old.eventId&&E(old.eventId);
+  if(oev&&$('#m_ev').checked){Object.assign(oev,{date,title:m.title,notes:m.general,done:date<=TODAY()});m.eventId=oev.id}
+  else{if(oev)S.events=S.events.filter(e=>e.id!==oev.id);
   if($('#m_ev').checked){const base={projectIds:[...pids(t)],projectId:t.projectId||'',deptId:t.deptId||'',phaseId:'',sig:'',who:t.who||'',causes:[],todoId:t.id,links:[],rows:t.rows?{...t.rows}:undefined};
-    const ev={...base,id:uid(),created:TODAY(),date,type:'meeting',title:m.title,notes:m.general,meetingId:mid,done:date<=TODAY()};S.events.push(ev);m.eventId=ev.id;}
+    const ev={...base,id:uid(),created:TODAY(),date,type:'meeting',title:m.title,notes:m.general,meetingId:mid,done:date<=TODAY()};S.events.push(ev);m.eventId=ev.id;}}
 
   (t.meetings=t.meetings||[]).push(m);closeModal();
-  commit('Besprechung','todo',t,`${t.title} – Protokoll „${m.title}“ vom ${fmt(date)}${m.items.some(x=>x.note)?` (Notizen zu ${m.items.filter(x=>x.note).length} Punkt(en))`:''}`);
+  commit(old?'Protokoll überarbeitet':'Besprechung','todo',t,`${t.title} – Protokoll „${m.title}“ vom ${fmt(date)}${old?' überarbeitet':''}${m.items.some(x=>x.note)?` (Notizen zu ${m.items.filter(x=>x.note).length} Punkt(en))`:''}`);
   if(mail)protoMail(t.id,mid);else protoView(t.id,mid)}
 const MTG=(tid,mid)=>{const t=T(tid);return t&&(t.meetings||[]).find(m=>m.id===mid)};
 /* Ereignisse zum ToDo seit der letzten Besprechung (eingetreten, ohne die Besprechungs-Events selbst) */
@@ -2057,10 +2065,10 @@ function protoText(t,m){const it=m.items||[],L=[],ppl=v=>splitP(v).map(pName).jo
 
 L.push('','Erstellt mit Projekt-Cockpit');return L.join('\n')}
 function protoView(tid,mid){const t=T(tid),m=MTG(tid,mid);if(!m)return;
-  modal('Protokoll',`<div class="proto">${protoHtml(t,m)}</div>`,[{l:'Löschen',c:'danger left',f:()=>protoDel(tid,mid)},{l:'Schließen',f:closeModal},{l:'Kopieren',f:()=>protoCopy(tid,mid)},{l:'PDF',f:()=>protoPdf(tid,mid)},{l:'✉ Als Mail öffnen',c:'pri',f:()=>protoMail(tid,mid)}]);
+  modal('Protokoll',`<div class="proto">${protoHtml(t,m)}</div>`,[{l:'Löschen',c:'danger left',f:()=>protoDel(tid,mid)},{l:'Schließen',f:closeModal},{l:'✎ Überarbeiten',f:()=>{closeModal();meetingDlg(tid,mid)}},{l:'Kopieren',f:()=>protoCopy(tid,mid)},{l:'PDF',f:()=>protoPdf(tid,mid)},{l:'✉ Als Mail öffnen',c:'pri',f:()=>protoMail(tid,mid)}]);
   $('.dlg').classList.add('wide');placeDlg()}
-async function protoDel(tid,mid){const t=T(tid),m=MTG(tid,mid);if(!m)return;if(!await askP(`Protokoll „${m.title}“ vom ${fmt(m.date)} löschen?\nDie Notizen dieser Besprechung an den Checklisten-Punkten werden ebenfalls entfernt.`))return;
-  t.meetings=t.meetings.filter(x=>x.id!==mid);(t.steps||[]).forEach(s=>{if(s.notes)s.notes=s.notes.filter(n=>n.mid!==mid)});S.events.forEach(e=>{if(e.meetingId===mid)delete e.meetingId});
+async function protoDel(tid,mid){const t=T(tid),m=MTG(tid,mid);if(!m)return;if(!await askP(`Protokoll „${m.title}“ vom ${fmt(m.date)} löschen?\nDie Notizen dieser Besprechung an den Checklisten-Punkten, ihr Eintrag in der ToDo-Notiz und das 👥-Event im Balken werden ebenfalls entfernt.`))return;
+  t.meetings=t.meetings.filter(x=>x.id!==mid);(t.steps||[]).forEach(s=>{if(s.notes)s.notes=s.notes.filter(n=>n.mid!==mid)});const b=genBlock(m);if(b&&t.notes)t.notes=t.notes.includes('\n\n'+b)?t.notes.replace('\n\n'+b,''):t.notes.replace(b,'').trim();S.events=S.events.filter(e=>e.meetingId!==mid);
   commit('Protokoll gelöscht','todo',t,`${t.title} – Protokoll „${m.title}“ vom ${fmt(m.date)} gelöscht`)}
 async function protoCopy(tid,mid){const t=T(tid),m=MTG(tid,mid),html=protoHtml(t,m),txt=protoText(t,m);
   try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([txt],{type:'text/plain'})})]);toast('Protokoll kopiert – in Outlook/Word mit Strg+V einfügen.')}
@@ -2088,7 +2096,7 @@ async function protoMail(tid,mid){const t=T(tid),m=MTG(tid,mid);if(!m)return;con
     toast('Mail-Entwurf (.eml) heruntergeladen – per Doppelklick öffnen, Empfänger eintragen, senden.')}
   m.mailed=new Date().toISOString();commit('Protokoll als Mail','todo',t,`${t.title} – Protokoll „${m.title}“ vom ${fmt(m.date)} als Mail-Entwurf geöffnet`)}
 function meetList(x){const L=(x.meetings||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));
-  return L.length?L.map(m=>`<div class="lnk" onclick="protoView('${x.id}','${m.id}')"><span>📝</span><span style="flex:1">${esc(m.title)}<br><span class="muted" style="font-size:11.5px">${fmt(m.date)} · ${(m.items||[]).filter(i=>i.note).length} Punkt-Notiz(en)${m.mailed?' · ✉ als Mail':''}</span></span></div>`).join(''):'<span class="muted">— noch keine</span>'}
+  return L.length?L.map(m=>`<div class="lnk" onclick="protoView('${x.id}','${m.id}')"><span>📝</span><span style="flex:1">${esc(m.title)}<br><span class="muted" style="font-size:11.5px">${fmt(m.date)} · ${(m.items||[]).filter(i=>i.note).length} Punkt-Notiz(en)${m.edited?' · überarbeitet':''}${m.mailed?' · ✉ als Mail':''}</span></span></div>`).join(''):'<span class="muted">— noch keine</span>'}
 function renderDrawer(){
   const dr=$('#drawer'),x=UI.sel&&X_(UI.sel);
   if(!x){dr.classList.remove('open');return}
@@ -2185,7 +2193,7 @@ function help(){modal('Kurzanleitung',`<div class="help">
  <p><b>Events im ToDo:</b> Ein ToDo hat ein <b>▶ Start-Event</b> (löst es aus), beliebige <b>● Events während</b> (Telefonat, Mail, Zwischenergebnis) und ein <b>■ Abschluss-Event</b>. Alle erscheinen als Symbole <i>im</i> Balken: ▶ am Anfang, ■ am Ende, ● am jeweiligen Tag. <b>Einfügen:</b> in der Leiste „Event einfügen“ über dem Gantt ein Symbol greifen und in den Balken ziehen – es landet an dem Tag, an dem du loslässt; danach Titel und Beschreibung eintragen. An eine freie Stelle gezogen wird es ein freies Event. <b>Symbol im Balken ziehen:</b> innerhalb des Balkens = Tag verschieben; auf ein anderes ToDo = verbinden; an eine freie Stelle = daraus wird ein <b>neues ToDo</b> (Balken ab dem Tag, verknüpft mit dem Event). <b>Event-Symbol mit der Maus ziehen</b> = Verbindung von diesem Event zu einem anderen ToDo (z. B. eine parallele Maßnahme) oder Event; umgekehrt den kleinen Kreis rechts am Balken auf ein Event-Symbol ziehen (z. B. zurück zur Freigabe). Ein Event kann zugleich Abschluss des einen und Start des nächsten ToDos sein (z. B. Einkauf „Beauftragung“ ■ „Bestellung liegt vor“ ▶ QM „Erstbemusterung“ ■ „Warenfreigabe“) – der Pfeil läuft dann vom Ende des einen zum Anfang des anderen Balkens. <b>Gestrichelt</b> = geplant, durchgezogen = eingetreten. Geplante Events wandern mit dem Balken (Start = Balkenanfang, Abschluss = Balkenende) und ziehen gekoppelte ToDos mit; eingetretene bleiben fest. Tritt ein Abschluss-Event ein (✓ in der Detail-Leiste oder „Eingetreten“ im Event), ist das ToDo automatisch erledigt – sofern keine Pflichtpunkte offen sind. Umgekehrt: ToDo erledigt → sein Abschluss-Event tritt heute ein. Events ohne ToDo bleiben eigene Symbole in der Swimlane.</p>
  <p><b>Projekt oder allgemein:</b> Fast alles wirkt in Projekte hinein – ein Event oder ToDo kann deshalb <b>mehreren Projekten</b> zugeordnet sein (⧉ im Gantt) und erscheint in jedem davon. Ohne Projekt landet es unter <i>Allgemein</i> (Schulungen, allgemeine Besprechungen).</p>
  <p><b>Symbole & Signal:</b> Das Symbol zeigt, <i>was</i> passiert ist (📧 📞 📦 …). Ob etwas brennt, zeigt die Farbe: <b class="late">roter Ring</b> = kritisch, pulsierend mit „!“ = kritisch und noch keine Maßnahme, gestrichelt = abgestellt (direkte Maßnahmen erledigt oder Freigabe/Befund eingetreten), grüner Ring = positiv. „⚠ Fokus: Kritisches“ blendet alles andere aus. Symbole und Bewertung pflegst du unter „Projekte & Abteilungen“.</p>
- <p><b>Besprechungen / Protokolle:</b> Im Seitenpanel eines ToDos „＋ Protokoll“: Die Checkliste ist die Tagesordnung – je Punkt Status, Wer, Termin und eine Notiz aus der Besprechung. Die Notizen bleiben mit Datum am Punkt gespeichert (💬), die Notiz zum ToDo wird mit Datum an dessen Notizen angehängt, die Besprechung erscheint als 👥 im Balken. Das Protokoll lässt sich jederzeit wieder öffnen, als PDF speichern, kopieren oder mit „✉ Als Mail öffnen“ als PDF-Anhang in einem neuen Mail-Entwurf öffnen – Empfänger trägst du dort aus Outlook ein.</p>
+ <p><b>Besprechungen / Protokolle:</b> Im Seitenpanel eines ToDos „＋ Protokoll“: Die Checkliste ist die Tagesordnung – je Punkt Status, Wer, Termin und eine Notiz aus der Besprechung. Die Notizen bleiben mit Datum am Punkt gespeichert (💬), die Notiz zum ToDo wird mit Datum an dessen Notizen angehängt, die Besprechung erscheint als 👥 im Balken. Das Protokoll lässt sich jederzeit wieder öffnen, überarbeiten (✎) oder löschen, als PDF speichern, kopieren oder mit „✉ Als Mail öffnen“ als PDF-Anhang in einem neuen Mail-Entwurf öffnen – Empfänger trägst du dort aus Outlook ein.</p>
  <p><b>Checkliste:</b> Im ToDo eigene Punkte in Reihenfolge anlegen (! am Anfang = Pflicht ★) oder eine Vorlage laden. Jeder Punkt kann eigene Dokumente haben: Punkt anklicken, dann 📎, ⎘ (Einfügen), Strg+V oder Datei darauf ziehen. Status je Punkt: ☐ offen · ☑ erledigt · – n. a. (mit Begründung) · ⚠ übergangen. <b>Übergehen</b> ist eine bewusste Abweichung: Begründung, mögliche Folge und „akzeptiert von“ sind Pflicht; das ToDo trägt dann ein rotes ⚠ mit der Anzahl übergangener Punkte, und die Entscheidung bleibt mit Datum in Checkliste und Historie nachvollziehbar. Ein ToDo „Nachholen“ entsteht nur auf Wunsch (Häkchen im Punkt oder „＋ Nachhol-ToDo“ in der Detail-Leiste); ist es erledigt, wird das ⚠ grau. Ein ToDo lässt sich erst erledigen, wenn alle Pflichtpunkte erledigt, n. a. oder übergangen sind. Vorlagen pflegst du unter „Projekte & Abteilungen“.</p>
  <p><b>Dateien verknüpfen per Kopieren:</b> Im Explorer Dateien markieren und <b>Strg+C</b>, dann im Cockpit ein ToDo/Event anklicken (oder dessen Bearbeiten-Dialog öffnen) und <b>Strg+V</b>.</p>
  <p><b>Links:</b> ToDos, Events und Projekte können Links zu Dateien (Word, Excel, PDF, CAD …), Ordnern, Outlook-Mails (.msg) und Webseiten haben – im Bearbeiten-Dialog, in der Detail-Leiste (＋ Datei / ＋ Ordner) oder im Desktop-Programm einfach per Drag & Drop aus dem Explorer auf ein Element. 📎 öffnet den Link direkt im passenden Programm, 📂 zeigt die Datei im Explorer. Nicht mehr gefundene Dateien werden rot durchgestrichen. In der Browser-Version kopiert ein Klick den Pfad (Win+R → einfügen → Enter), weil Browser keine lokalen Dateien öffnen dürfen.</p>
