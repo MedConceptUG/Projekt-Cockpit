@@ -327,6 +327,7 @@ table.log{border-collapse:collapse;width:100%;background:var(--panel);border:1px
 .cknote{font-size:11.5px;color:var(--muted);margin:2px 0 0 30px}.ckv .cknote{margin-left:0;font-size:12px;color:var(--ink)}
 .ckn1{margin-top:3px}.ntext{white-space:pre-wrap;overflow-wrap:anywhere}
 .nimgs{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}.nimg{position:relative}.nimg img{max-width:150px;max-height:100px;border:1px solid var(--line);border-radius:5px;cursor:zoom-in;display:block}
+.ckrow>.nimgs{margin-left:30px}#drawer .nimg img{max-width:92px;max-height:66px}.ckrow .nimg img{max-width:120px;max-height:80px}
 .nimg b{position:absolute;top:-6px;right:-6px;background:var(--panel);border:1px solid var(--line);border-radius:50%;width:16px;height:16px;line-height:14px;text-align:center;font-size:12px;cursor:pointer}
 .cknotes .ckni{border-bottom:1px dashed var(--line);padding:4px 0}.cknotes .ckh{display:flex;justify-content:space-between;font-size:11.5px}.cknotes .ckh b{cursor:pointer;color:var(--muted);margin-left:8px}
 .cknotes textarea{width:100%;box-sizing:border-box;font-size:13px;resize:vertical}.cknew{margin-top:6px}.cknotes .btnrow{margin-top:4px;display:flex;gap:6px;align-items:center}
@@ -974,7 +975,7 @@ function renderCE(){const el=$('#f_steps');if(!el)return;
     <div class="ckmeta"><label title="Wer führt diesen Punkt aus? Leer = Verantwortliche/r des Balkens">Wer<input list="people" value="${esc(s.who||'')}" placeholder="${esc(initials($('#f_who')?.value||''))||'Kürzel'}" onchange="CE[${i}].who=this.value.trim()"></label>
      <label title="Bis wann soll der Punkt erledigt sein?">Termin<input type="date" class="${ckLate(s)?'late':''}" value="${s.due||''}" onchange="CE[${i}].due=this.value;this.classList.toggle('late',!ckClosed(CE[${i}])&&!!this.value&&this.value<TODAY())"></label>
      ${s.state==='ok'?`<label title="Tatsächliches Erledigungsdatum">erledigt am<input type="date" value="${s.doneAt||''}" onchange="CE[${i}].doneAt=this.value||TODAY()"></label>`:''}</div>
-    ${s.links.length?`<div class="cklinks">${s.links.map((l,j)=>`<span class="ckl" data-lp="${esc(l.path)}"><a onclick="openLink(${esc(JSON.stringify(l.path))})" title="${esc(l.path)}">${linkIcon(l.path)} ${esc(l.label||baseName(l.path))}</a><b onclick="CE[${i}].links.splice(${j},1);renderCE()" title="Link entfernen">×</b></span>`).join('')}</div>`:''}
+    ${s.links.length?`<div class="cklinks">${s.links.map((l,j)=>`<span class="ckl" data-lp="${esc(l.path)}"><a onclick="openLink(${esc(JSON.stringify(l.path))})" title="${esc(l.path)}">${linkIcon(l.path)} ${esc(l.label||baseName(l.path))}</a><b onclick="CE[${i}].links.splice(${j},1);renderCE()" title="Link entfernen">×</b></span>`).join('')}</div>`:''}${limgThumbs(s.links)}
     ${CK_NOTE===i?ckNotesBox(s,i):(stNotes(s).length?`<div class="cknote" onclick="CK_NOTE=${i};renderCE()" style="cursor:pointer" title="Notizen öffnen">💬 ${fmt(stNotes(s).slice(-1)[0].d)}: ${esc(trunc(stNotes(s).slice(-1)[0].text.split('\n')[0],80))}${stNotes(s).length>1?` <span class="muted">(+${stNotes(s).length-1})</span>`:''}</div>`:'')}
     ${s.state==='na'?`<div class="ckdet"><input placeholder="Warum nicht zutreffend? *" value="${esc(s.na)}" onchange="CE[${i}].na=this.value"></div>`:''}
     ${s.state==='risk'?ckRiskForm(s,i):''}</div>`).join(''):'<div class="empty">Noch keine Punkte. Eigene Punkte anlegen oder eine Vorlage laden.</div>';
@@ -1012,7 +1013,7 @@ function toggleStep(tid,i){const t=T(tid),s=t&&t.steps[i];if(!s)return;if(s.stat
 function stepsView(x){if(!(x.steps||[]).length)return '<span class="muted">—</span>';
   return x.steps.map((s,i)=>`<div class="ckv st-${s.state}"><button class="ghost sm ckvb" onclick="toggleStep('${x.id}',${i})" title="${CKST[s.state]}">${CKICO[s.state]}</button>
     <div style="flex:1;min-width:0"><span>${esc(s.title)}</span>${s.req?' <span class="ckreq on" title="Pflicht">★</span>':''}${ckMeta(s,x)}${stNoteLine(s)}
-    ${s.links.length?`<div class="cklinks">${s.links.map(l=>`<span class="ckl" data-lp="${esc(l.path)}"><a onclick="openLink(${esc(JSON.stringify(l.path))})" title="${esc(l.path)}">${linkIcon(l.path)} ${esc(l.label||baseName(l.path))}</a></span>`).join('')}</div>`:''}
+    ${s.links.length?`<div class="cklinks">${s.links.map(l=>`<span class="ckl" data-lp="${esc(l.path)}"><a onclick="openLink(${esc(JSON.stringify(l.path))})" title="${esc(l.path)}">${linkIcon(l.path)} ${esc(l.label||baseName(l.path))}</a></span>`).join('')}</div>`:''}${limgThumbs(s.links)}
     ${s.state==='na'?`<div class="muted" style="font-size:11.5px">n. a.: ${esc(s.na)}</div>`:''}
     ${s.state==='risk'&&s.risk?`<div class="ckrisk">⚠ übergangen am ${fmt(s.risk.date)}: ${esc(s.risk.reason)} · Folge: ${esc(s.risk.impact)} · akzeptiert: ${esc(s.risk.by)}${s.risk.until?` · klären bis ${fmt(s.risk.until)}`:''}
       ${s.risk.todoId&&T(s.risk.todoId)?`<br>Nachhol-ToDo: <a onclick="selItem('${s.risk.todoId}')">${esc(T(s.risk.todoId).title)}</a> (${STATUS[T(s.risk.todoId).status]})`:`<br><a onclick="catchUpTodo(T('${x.id}'),${i})">＋ Nachhol-ToDo anlegen</a>`}</div>`:''}</div></div>`).join('')}
@@ -2071,8 +2072,15 @@ const LIMG={};
 function shrinkImg(src){return new Promise(res=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1400/Math.max(im.width,im.height));if(k>=1&&src.length<1.5e6){res(src);return}
     const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.85))};
   im.onerror=()=>res(null);im.src=src})}
-async function protoPreload(t){if(!DESK||!t)return;const ps=[];(t.steps||[]).forEach(s=>(s.links||[]).forEach(l=>{if(isImgPath(l.path)&&!(l.path in LIMG))ps.push(l.path)}));
-  for(const p of ps){LIMG[p]=null;try{const r=await API().read_b64(p);if(r&&r.ok){const e=(p.match(/\.(\w+)$/)||[])[1].toLowerCase(),mime={png:'image/png',gif:'image/gif',webp:'image/webp',bmp:'image/bmp'}[e]||'image/jpeg';LIMG[p]=await shrinkImg(`data:${mime};base64,${r.b64}`)}}catch(e){}}}
+const LIMGP={};
+function loadLimg(p){if(LIMGP[p])return LIMGP[p];return LIMGP[p]=(async()=>{LIMG[p]=null;if(!DESK)return null;
+  try{const r=await API().read_b64(p);if(r&&r.ok){const e=((p.match(/\.(\w+)$/)||[])[1]||'').toLowerCase(),mime={png:'image/png',gif:'image/gif',webp:'image/webp',bmp:'image/bmp'}[e]||'image/jpeg';LIMG[p]=await shrinkImg(`data:${mime};base64,${r.b64}`)}}catch(e){}
+  if(!LIMG[p])setTimeout(()=>{delete LIMGP[p]},30000);return LIMG[p]})()}
+async function protoPreload(t){if(!DESK||!t)return;for(const s of t.steps||[])for(const l of s.links||[])if(isImgPath(l.path))await loadLimg(l.path)}
+/* Vorschaubilder für als Datei angehängte Bilder: <img data-limg="Pfad"> wird automatisch befüllt */
+const limgThumbs=links=>{const im=(links||[]).filter(l=>isImgPath(l.path));return im.length&&DESK?`<div class="nimgs">${im.map(l=>`<span class="nimg"><img data-limg="${esc(l.path)}" alt="" title="${esc(l.label||baseName(l.path))} – Klick öffnet die Datei" onclick="openLink(${esc(JSON.stringify(l.path))})"></span>`).join('')}</div>`:''};
+function limgFill(root){(root||document).querySelectorAll('img[data-limg]:not([src])').forEach(async im=>{const p=im.dataset.limg,d=await loadLimg(p);if(d)im.src=d;else im.closest('.nimg')?.remove()})}
+new MutationObserver(ms=>{if(ms.some(m=>m.addedNodes.length))limgFill()}).observe(document.documentElement,{childList:true,subtree:true});
 function pLinks(t,x){const s=(t.steps||[]).find(y=>y.id===x.sid);if(!s||!(s.links||[]).length)return '';
   const im=s.links.filter(l=>isImgPath(l.path)&&LIMG[l.path]),other=s.links.filter(l=>!im.includes(l));
   return im.map(l=>`<div style="margin-top:4px"><img src="${LIMG[l.path]}" style="max-width:240px;max-height:180px;border:1px solid #e5e7eb;border-radius:4px;display:block"><span style="color:#6b7280;font-size:10.5px">${esc(l.label||baseName(l.path))}</span></div>`).join('')
