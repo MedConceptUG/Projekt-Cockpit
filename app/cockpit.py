@@ -438,7 +438,36 @@ class Api:
         except Exception as e:
             return {"ok": False, "error": str(e)}
 
-    def mail_draft(self, subject, text, html, att_name, att_html):
+    @staticmethod
+    def _target(folder, name, path=None):
+        """Zielpfad in der Projektablage: vorhandene Datei (Überarbeitung) überschreiben, sonst freien Namen wählen."""
+        if path and os.path.isdir(os.path.dirname(path)):
+            return path
+        base, ext = os.path.splitext(name)
+        p, k = os.path.join(folder, name), 2
+        while os.path.exists(p):
+            p = os.path.join(folder, f"{base}_{k}{ext}")
+            k += 1
+        return p
+
+    def store_protocol(self, folder, name, html, path=None):
+        """Protokoll als PDF (sonst HTML) in der Projektablage speichern; gibt den Pfad zurück."""
+        folder = os.path.expanduser(str(folder or "")).strip()
+        if not folder or not os.path.isdir(folder):
+            return {"ok": False, "error": f"Ablageordner nicht gefunden: {folder}"}
+        pdf = self._html_to_pdf(html)
+        ext = ".pdf" if pdf else ".html"
+        if path and not path.lower().endswith(ext):
+            path = None
+        try:
+            p = self._target(folder, name + ext, path)
+            with open(p, "wb") as f:
+                f.write(pdf if pdf else html.encode("utf-8"))
+            return {"ok": True, "path": p, "pdf": bool(pdf)}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+    def mail_draft(self, subject, text, html, att_name, att_html, att_path=None):
         """Mail-Entwurf (.eml, ungesendet) mit dem Protokoll als PDF-Anhang im Mailprogramm öffnen – Empfänger trägt man dort ein."""
         from email.message import EmailMessage
         from email import policy
@@ -449,7 +478,17 @@ class Api:
             msg.set_content(text)
             if html:
                 msg.add_alternative(html, subtype="html")
-            pdf = self._html_to_pdf(att_html)
+            pdf = None
+            if att_path and os.path.isfile(att_path):
+                with open(att_path, "rb") as f:
+                    data = f.read()
+                att_name = os.path.splitext(os.path.basename(att_path))[0]
+                if att_path.lower().endswith(".pdf"):
+                    pdf = data
+                else:
+                    att_html = data.decode("utf-8", "replace")
+            else:
+                pdf = self._html_to_pdf(att_html)
             if pdf:
                 msg.add_attachment(pdf, maintype="application", subtype="pdf", filename=att_name + ".pdf")
             else:
