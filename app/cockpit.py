@@ -257,6 +257,32 @@ class Api:
         log.info("Ordner gewählt: %s", r)
         return r
 
+    def copy_into(self, src, folder, sub=""):
+        """Datei in die Dokumenten-Ablage des Projekts kopieren (Unterordner je ToDo); liefert den neuen Pfad."""
+        import re, filecmp
+        src = clean_path(src)
+        folder = os.path.expanduser(str(folder or "")).strip()
+        if not os.path.isfile(src):
+            return {"ok": False, "error": "Datei nicht gefunden: " + src}
+        if not os.path.isdir(folder):
+            return {"ok": False, "error": "Dokumenten-Ablage nicht gefunden: " + folder}
+        sub = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", str(sub or "")).strip(" ._")[:60]
+        d = os.path.join(folder, sub) if sub else folder
+        try:
+            os.makedirs(d, exist_ok=True)
+            name = os.path.basename(src)
+            base, ext = os.path.splitext(name)
+            p, k = os.path.join(d, name), 2
+            while os.path.exists(p):
+                if os.path.abspath(p).lower() == os.path.abspath(src).lower() or filecmp.cmp(p, src, shallow=False):
+                    return {"ok": True, "path": p, "same": True}
+                p = os.path.join(d, f"{base}_{k}{ext}")
+                k += 1
+            shutil.copy2(src, p)
+            return {"ok": True, "path": p}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
     def clipboard_files(self):
         wd = _wd()
         if not wd:
