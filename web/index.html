@@ -1996,7 +1996,7 @@ function meetingDlg(tid,mid){const t=T(tid);if(!t)return;normSteps(t);const em=m
    <label class="full">Notiz zum ToDo (wird mit Datum an die Notizen des ToDos angehängt)<textarea id="m_gen" rows="3">${esc(em?em.general||'':'')}</textarea></label>
    <label class="full">Protokoll geführt von<input id="m_by" value="${esc(em?em.by||'':S.meta.user||'')}"></label>
    <label class="chk full" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="m_ev" ${!em||em.eventId&&E(em.eventId)?'checked':''} style="width:auto"> Besprechung als 👥-Event im Balken eintragen</label></div>`,
-  [{l:'Abbrechen',f:closeModal},{l:'Speichern',f:()=>mtSave(false)},{l:'Speichern & als Mail öffnen',c:'pri',f:()=>mtSave(true)}]);if(em)$('#m_ev').closest('label').insertAdjacentHTML('afterend','<div class="full muted" style="font-size:12px">Die Notizen dieser Besprechung an den Punkten und an der ToDo-Notiz werden durch die neue Fassung ersetzt.</div>');
+  []);mtActions(false);if(em)$('#m_ev').closest('label').insertAdjacentHTML('afterend','<div class="full muted" style="font-size:12px">Die Notizen dieser Besprechung an den Punkten und an der ToDo-Notiz werden durch die neue Fassung ersetzt.</div>');
   $('.dlg').classList.add('wide');mtRender();placeDlg()}
 async function mtPaste(ev,i){const ids=await imgsFrom(ev);if(!ids.length)return;const r=MT.items[i];r.note=ev.target.value;(r.imgs=r.imgs||[]).push(...ids);mtRender();toast(ids.length+' Bild(er) eingefügt.')}
 const mtImgDel=(i,k)=>{MT.items[i].imgs.splice(k,1);mtRender()};
@@ -2013,28 +2013,39 @@ function mtRender(){const el=$('#m_items');if(!el)return;const t=T(MT.tid);
      <textarea rows="2" placeholder="Notiz / Ergebnis zu diesem Punkt – mehrere Zeilen möglich, Bilder mit Strg+V" onchange="mtSet(${i},'note',this.value)" onpaste="mtPaste(event,${i})">${esc(r.note)}</textarea>${imgThumbs(r.imgs,'(k=>mtImgDel('+i+',k))')}<button class="ghost sm" style="margin-top:3px" onclick="imgPick(ids=>{(MT.items[${i}].imgs=MT.items[${i}].imgs||[]).push(...ids);mtRender()})">🖼 Bild</button></div>`}).join('')
    :'<div class="empty">Das ToDo hat noch keine Checkliste – Punkte hier unten anlegen; sie werden in die Checkliste übernommen.</div>'}
 const genBlock=m=>m.general?`[${fmt(m.date)} · ${m.title}]\n${m.general}`:'';
-function mtSave(mail){const t=T(MT.tid);if(!t)return;const date=$('#m_date').value||TODAY(),by=$('#m_by').value.trim()||S.meta.user||'',old=MT.edit?MTG(t.id,MT.edit):null,mid=old?old.id:uid();
+/* Dialogwerte auf ein ToDo anwenden (echt beim Speichern, auf einer Kopie für die Vorschau) – liefert das Protokoll */
+function mtApply(t,preview){const date=$('#m_date').value||TODAY(),by=$('#m_by').value.trim()||S.meta.user||'',old=MT.edit?(t.meetings||[]).find(x=>x.id===MT.edit):null,mid=old?old.id:(preview?'__vorschau':uid());
   if(old){/* alte Fassung zurücknehmen: Punkt-Notizen, Block in der ToDo-Notiz, Protokoll-Eintrag */
     t.steps.forEach(s=>{if(s.notes)s.notes=s.notes.filter(n=>n.mid!==mid)});const b=genBlock(old);
     if(b&&t.notes){const n=t.notes;t.notes=n.includes('\n\n'+b)?n.replace('\n\n'+b,''):n.replace(b,'').trim()}
     t.meetings=t.meetings.filter(x=>x.id!==mid)}
   MT.items.forEach(r=>{let s=r.sid&&t.steps.find(x=>x.id===r.sid);
-    if(!s){s={id:uid(),title:r.title,req:false,state:'offen',doneAt:null,links:[],note:'',risk:null,na:'',who:'',due:'',notes:[]};t.steps.push(s);r.sid=s.id}
+    if(!s){s={id:uid(),title:r.title,req:false,state:'offen',doneAt:null,links:[],note:'',risk:null,na:'',who:'',due:'',notes:[]};t.steps.push(s);if(!preview)r.sid=s.id}
     if(s.state!==r.state&&(r.state==='ok'||r.state==='offen')&&s.state!=='risk'&&s.state!=='na'){s.state=r.state;s.doneAt=r.state==='ok'?date:null}
     s.who=r.who;s.due=r.due;if(r.note.trim()||(r.imgs||[]).length)(s.notes=stNotes(s)).push({id:uid(),d:date,by,text:r.note.trim(),imgs:(r.imgs||[]).slice(),mid})});
   const m={id:mid,date,title:$('#m_title').value.trim()||'Besprechung',place:$('#m_place').value.trim(),part:$('#m_part').value.trim(),by,
-    general:$('#m_gen').value.trim(),ts:old?old.ts:new Date().toISOString(),...(old?{edited:new Date().toISOString(),mailed:old.mailed,file:old.file}:{}),status:t.status,start:t.start||'',due:t.due||'',
+    general:$('#m_gen').value.trim(),ts:old?old.ts:new Date().toISOString(),...(old?{edited:new Date().toISOString(),mailed:old.mailed,file:old.file,eventId:old.eventId}:{}),status:t.status,start:t.start||'',due:t.due||'',
     items:t.steps.map((s,i)=>({sid:s.id,nr:i+1,title:s.title,req:!!s.req,state:s.state,who:s.who||'',due:s.due||'',doneAt:s.doneAt||'',note:stNotes(s).filter(x=>x.mid===mid).map(x=>x.text).join('\n'),imgs:stNotes(s).filter(x=>x.mid===mid).flatMap(x=>x.imgs||[]),hist:stNotes(s).filter(x=>x.mid!==mid).map(x=>({d:x.d,by:x.by||'',text:x.text,imgs:x.imgs||[]}))}))};
   m.notes0=(t.notes||'').trim();m.evs=protoEvents(t,m);
   if(m.general)t.notes=((t.notes||'').trim()?t.notes.trim()+'\n\n':'')+genBlock(m);
-  m.notes1=(t.notes||'').trim();
-  const oev=old&&old.eventId&&E(old.eventId);
+  m.notes1=(t.notes||'').trim();(t.meetings=t.meetings||[]).push(m);return {m,old}}
+/* Vorschau im selben Dialog – nichts wird gespeichert */
+function mtPreview(){const t=JSON.parse(JSON.stringify(T(MT.tid)));const {m}=mtApply(t,true);
+  $('#mBody .form').style.display='none';$('#m_prev')?.remove();
+  $('#mBody').insertAdjacentHTML('beforeend',`<div id="m_prev"><div class="pfile"><b>Vorschau</b><span class="muted">– noch nicht gespeichert. So kommt das Protokoll ins PDF und in den Mail-Anhang.</span></div><div class="proto">${protoHtml(t,m)}</div></div>`);
+  mtActions(true);$('#mBody').scrollTop=0}
+function mtBack(){$('#m_prev')?.remove();$('#mBody .form').style.display='';mtActions(false)}
+function mtActions(prev){const a=$('#mActions');a.innerHTML='';
+  (prev?[{l:'← Zurück zum Bearbeiten',c:'left',f:mtBack},{l:'Speichern',f:()=>mtSave(false)},{l:'Speichern & als Mail öffnen',c:'pri',f:()=>mtSave(true)}]
+       :[{l:'Abbrechen',f:closeModal},{l:'👁 Vorschau',f:mtPreview},{l:'Speichern',f:()=>mtSave(false)},{l:'Speichern & als Mail öffnen',c:'pri',f:()=>mtSave(true)}])
+  .forEach(b=>{const el=document.createElement('button');el.textContent=b.l;el.className=b.c||'';el.onclick=b.f;a.appendChild(el)})}
+function mtSave(mail){const t=T(MT.tid);if(!t)return;const {m,old}=mtApply(t,false),mid=m.id,date=m.date;
+  const oev=old&&old.eventId&&E(old.eventId);delete m.eventId;
   if(oev&&$('#m_ev').checked){Object.assign(oev,{date,title:m.title,notes:m.general,done:date<=TODAY()});m.eventId=oev.id}
   else{if(oev)S.events=S.events.filter(e=>e.id!==oev.id);
   if($('#m_ev').checked){const base={projectIds:[...pids(t)],projectId:t.projectId||'',deptId:t.deptId||'',phaseId:'',sig:'',who:t.who||'',causes:[],todoId:t.id,links:[],rows:t.rows?{...t.rows}:undefined};
     const ev={...base,id:uid(),created:TODAY(),date,type:'meeting',title:m.title,notes:m.general,meetingId:mid,done:date<=TODAY()};S.events.push(ev);m.eventId=ev.id;}}
-
-  (t.meetings=t.meetings||[]).push(m);closeModal();
+  closeModal();
   commit(old?'Protokoll überarbeitet':'Besprechung','todo',t,`${t.title} – Protokoll „${m.title}“ vom ${fmt(date)}${old?' überarbeitet':''}${m.items.some(x=>x.note)?` (Notizen zu ${m.items.filter(x=>x.note).length} Punkt(en))`:''}`);
   (async()=>{if(!mail)protoView(t.id,mid);await protoStore(t,m,mail);if(mail)protoMail(t.id,mid);else if(MTG(t.id,mid)&&$('#modal').classList.contains('open'))protoView(t.id,mid)})()}
 const protoDir=t=>{const p=pids(t).map(P).find(p=>p&&p.protoDir);return p?p.protoDir:''};
