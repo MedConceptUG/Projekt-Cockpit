@@ -2023,6 +2023,20 @@ function imgGc(){if(!S.imgs)return;const used=new Set();const add=a=>(a||[]).for
   S.todos.forEach(t=>{(t.steps||[]).forEach(s=>stNotes(s).forEach(n=>add(n.imgs)));(t.meetings||[]).forEach(m=>(m.items||[]).forEach(x=>{add(x.imgs);(x.hist||[]).forEach(h=>add(h.imgs))}))});
   Object.keys(S.imgs).forEach(k=>{if(!used.has(k))delete S.imgs[k]})}
 /* ===== Besprechungen / Protokolle zum ToDo ===== */
+/* Art des Dokuments: Besprechungsprotokoll, Statusinfo (ohne Besprechung, z. B. aus dem Terminplan versendet) oder Aktennotiz */
+const PKIND={
+  b:{label:'Besprechungsprotokoll',short:'Protokoll',tpre:'Besprechung',icon:'📝',ev:'meeting',evOn:true,part:true,
+     mail:(t,m)=>`anbei das Protokoll der Besprechung „${m.title}“ vom ${fmtL(m.date)}.`},
+  i:{label:'Statusinfo',short:'Statusinfo',tpre:'Statusinfo',icon:'ℹ️',ev:'info',evOn:false,part:false,
+     mail:(t,m)=>`anbei zur Info der aktuelle Stand zu „${t.title}“ (Stand ${fmtL(m.date)}).`},
+  a:{label:'Aktennotiz',short:'Aktennotiz',tpre:'Aktennotiz',icon:'🗒',ev:'info',evOn:false,part:true,
+     mail:(t,m)=>`anbei die Aktennotiz „${m.title}“ vom ${fmtL(m.date)}.`}};
+const pk=m=>PKIND[(m&&m.kind)||'b']||PKIND.b;
+const pkEvLabel=K=>`${K.ev==='meeting'?'Besprechung als 👥-Event':(K.short+' als '+(TICON[K.ev]||'ℹ️')+'-Event')} im Balken eintragen`;
+function mtKind(k){const K=PKIND[k],ti=$('#m_title'),old=PKIND[MT.kind||'b'];MT.kind=k;
+  if(ti&&(!ti.value.trim()||ti.value.startsWith(old.tpre+':')))ti.value=K.tpre+': '+T(MT.tid).title;
+  $('#m_partl').style.display=K.part?'':'none';$('#m_byl').textContent=k==='b'?'Protokoll geführt von':'Erstellt von';$('#m_ev').checked=K.evOn;$('#m_evl').textContent=pkEvLabel(K);
+  $('#mTitle').textContent=(MT.edit?K.short+' überarbeiten':K.label+' erstellen');$('#m_notesl').textContent=`Punkte (Checkliste des ToDos) – Status, Wer, Termin und Notiz ${k==='b'?'aus dieser Besprechung':'zu dieser '+K.short}`}
 const addrList=()=>S.addr||[];
 function addrFind(tok){const l=String(tok||'').trim().toLowerCase();if(!l)return null;return addrList().find(a=>(a.code||'').toLowerCase()===l||(a.name||'').toLowerCase()===l||(a.mail||'').toLowerCase()===l)||null}
 const splitP=v=>String(v||'').split(/\s*(?:[,;\n]|\bund\b)\s*/i).map(x=>x.trim()).filter(Boolean);
@@ -2034,19 +2048,21 @@ const MST={offen:'☐ offen',ok:'☑ erledigt',na:'⊘ n. a.',risk:'⚠ übergan
 let MT=null;
 function meetingDlg(tid,mid){const t=T(tid);if(!t)return;normSteps(t);const em=mid?MTG(tid,mid):null;
   const ppl=em?splitP(em.part):[...new Set([t.who,...t.steps.map(s=>s.who)].flatMap(splitP))];
-  MT={tid,edit:em?em.id:null,items:t.steps.map(s=>{const own=em?stNotes(s).filter(n=>n.mid===em.id):[];return {sid:s.id,title:s.title,req:!!s.req,state:s.state,orig:s.state,who:s.who||'',due:s.due||'',note:own.map(n=>n.text).join('\n'),imgs:own.flatMap(n=>n.imgs||[])}})};
+  const kind=em?em.kind||'b':'b';
+  MT={tid,kind,edit:em?em.id:null,items:t.steps.map(s=>{const own=em?stNotes(s).filter(n=>n.mid===em.id):[];return {sid:s.id,title:s.title,req:!!s.req,state:s.state,orig:s.state,who:s.who||'',due:s.due||'',note:own.map(n=>n.text).join('\n'),imgs:own.flatMap(n=>n.imgs||[])}})};
   modal(em?'Protokoll überarbeiten':'Besprechung / Protokoll',`<div class="form">
    <div class="full rel">ToDo: <b>${esc(t.title)}</b> · ${esc(pids(t).map(i=>P(i)?.name).join(', ')||'Allgemein')} · ${fmt(t.start)} – ${fmt(t.due)} · Wer: ${esc(t.who||'—')}</div>
+   <label class="full">Art<select id="m_kind" onchange="mtKind(this.value)">${Object.entries(PKIND).map(([k,K])=>`<option value="${k}" ${k===kind?'selected':''}>${K.icon} ${K.label}${k==='i'?' – Info ohne Besprechung, z. B. aus dem Terminplan':''}</option>`).join('')}</select></label>
    <label>Datum<input type="date" id="m_date" value="${em?em.date:TODAY()}"></label>
    <label>Art / Ort<input id="m_place" value="${esc(em?em.place||'':'')}" placeholder="z. B. Teambesprechung, Raum 2, Teams"></label>
    <label class="full">Titel<input id="m_title" value="${esc(em?em.title:'Besprechung: '+t.title)}"></label>
-   <label class="full">Teilnehmer<input id="m_part" value="${esc(ppl.join(', '))}" placeholder="Kürzel oder Namen, mit Komma getrennt"></label>
-   <div class="full"><div class="mth">Punkte (Checkliste des ToDos) – Status, Wer, Termin und Notiz aus dieser Besprechung</div><div id="m_items"></div>
+   <label class="full" id="m_partl">Teilnehmer<input id="m_part" value="${esc(ppl.join(', '))}" placeholder="Kürzel oder Namen, mit Komma getrennt"></label>
+   <div class="full"><div class="mth" id="m_notesl">Punkte (Checkliste des ToDos) – Status, Wer, Termin und Notiz aus dieser Besprechung</div><div id="m_items"></div>
      <div class="ckadd"><input id="m_new" placeholder="Neuer Punkt aus der Besprechung + Enter" onkeydown="if(event.key==='Enter'){event.preventDefault();mtAdd()}"><button class="sm" onclick="mtAdd()">＋</button></div></div>
    <label class="full">Notiz zum ToDo (wird mit Datum an die Notizen des ToDos angehängt)<textarea id="m_gen" rows="3">${esc(em?em.general||'':'')}</textarea></label>
-   <label class="full">Protokoll geführt von<input id="m_by" value="${esc(em?em.by||'':S.meta.user||'')}"></label>
-   <label class="chk full" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="m_ev" ${!em||em.eventId&&E(em.eventId)?'checked':''} style="width:auto"> Besprechung als 👥-Event im Balken eintragen</label></div>`,
-  []);mtActions(false);if(em)$('#m_ev').closest('label').insertAdjacentHTML('afterend','<div class="full muted" style="font-size:12px">Die Notizen dieser Besprechung an den Punkten und an der ToDo-Notiz werden durch die neue Fassung ersetzt.</div>');
+   <label class="full"><span id="m_byl">Protokoll geführt von</span><input id="m_by" value="${esc(em?em.by||'':S.meta.user||'')}"></label>
+   <label class="chk full" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="m_ev" ${!em||em.eventId&&E(em.eventId)?'checked':''} style="width:auto"> <span id="m_evl">Besprechung als 👥-Event im Balken eintragen</span></label></div>`,
+  []);mtActions(false);{const K=PKIND[kind];$('#m_partl').style.display=K.part?'':'none';$('#m_byl').textContent=kind==='b'?'Protokoll geführt von':'Erstellt von';if(!em)$('#m_ev').checked=K.evOn;$('#m_evl').textContent=pkEvLabel(K);$('#mTitle').textContent=em?K.short+' überarbeiten':K.label+' erstellen'}if(em)$('#m_ev').closest('label').insertAdjacentHTML('afterend','<div class="full muted" style="font-size:12px">Die Notizen dieser Besprechung an den Punkten und an der ToDo-Notiz werden durch die neue Fassung ersetzt.</div>');
   $('.dlg').classList.add('wide');mtRender();placeDlg()}
 async function mtPaste(ev,i){const ids=await imgsFrom(ev);if(!ids.length)return;const r=MT.items[i];r.note=ev.target.value;(r.imgs=r.imgs||[]).push(...ids);mtRender();toast(ids.length+' Bild(er) eingefügt.')}
 const mtImgDel=(i,k)=>{MT.items[i].imgs.splice(k,1);mtRender()};
@@ -2073,7 +2089,7 @@ function mtApply(t,preview){const date=$('#m_date').value||TODAY(),by=$('#m_by')
     if(!s){s={id:uid(),title:r.title,req:false,state:'offen',doneAt:null,links:[],note:'',risk:null,na:'',who:'',due:'',notes:[]};t.steps.push(s);if(!preview)r.sid=s.id}
     if(s.state!==r.state&&(r.state==='ok'||r.state==='offen')&&s.state!=='risk'&&s.state!=='na'){s.state=r.state;s.doneAt=r.state==='ok'?date:null}
     s.who=r.who;s.due=r.due;if(r.note.trim()||(r.imgs||[]).length)(s.notes=stNotes(s)).push({id:uid(),d:date,by,text:r.note.trim(),imgs:(r.imgs||[]).slice(),mid})});
-  const m={id:mid,date,title:$('#m_title').value.trim()||'Besprechung',place:$('#m_place').value.trim(),part:$('#m_part').value.trim(),by,
+  const m={id:mid,kind:MT.kind||'b',date,title:$('#m_title').value.trim()||PKIND[MT.kind||'b'].tpre,place:$('#m_place').value.trim(),part:PKIND[MT.kind||'b'].part?$('#m_part').value.trim():'',by,
     general:$('#m_gen').value.trim(),ts:old?old.ts:new Date().toISOString(),...(old?{edited:new Date().toISOString(),mailed:old.mailed,file:old.file,eventId:old.eventId}:{}),status:t.status,start:t.start||'',due:t.due||'',
     items:t.steps.map((s,i)=>({sid:s.id,nr:i+1,title:s.title,req:!!s.req,state:s.state,who:s.who||'',due:s.due||'',doneAt:s.doneAt||'',note:stNotes(s).filter(x=>x.mid===mid).map(x=>x.text).join('\n'),imgs:stNotes(s).filter(x=>x.mid===mid).flatMap(x=>x.imgs||[]),hist:stNotes(s).filter(x=>x.mid!==mid).map(x=>({d:x.d,by:x.by||'',text:x.text,imgs:x.imgs||[]}))}))};
   m.notes0=(t.notes||'').trim();m.evs=protoEvents(t,m);
@@ -2094,7 +2110,7 @@ function mtSave(mail){const t=T(MT.tid);if(!t)return;const {m,old}=mtApply(t,fal
   if(oev&&$('#m_ev').checked){Object.assign(oev,{date,title:m.title,notes:m.general,done:date<=TODAY()});m.eventId=oev.id}
   else{if(oev)S.events=S.events.filter(e=>e.id!==oev.id);
   if($('#m_ev').checked){const base={projectIds:[...pids(t)],projectId:t.projectId||'',deptId:t.deptId||'',phaseId:'',sig:'',who:t.who||'',causes:[],todoId:t.id,links:[],rows:t.rows?{...t.rows}:undefined};
-    const ev={...base,id:uid(),created:TODAY(),date,type:'meeting',title:m.title,notes:m.general,meetingId:mid,done:date<=TODAY()};S.events.push(ev);m.eventId=ev.id;}}
+    const ev={...base,id:uid(),created:TODAY(),date,type:ETYPES[pk(m).ev]?pk(m).ev:'meeting',title:m.title,notes:m.general,meetingId:mid,done:date<=TODAY()};S.events.push(ev);m.eventId=ev.id;}}
   closeModal();
   commit(old?'Protokoll überarbeitet':'Besprechung','todo',t,`${t.title} – Protokoll „${m.title}“ vom ${fmt(date)}${old?' überarbeitet':''}${m.items.some(x=>x.note)?` (Notizen zu ${m.items.filter(x=>x.note).length} Punkt(en))`:''}`);
   (async()=>{if(!mail)protoView(t.id,mid);await protoStore(t,m,mail);if(mail)protoMail(t.id,mid);else if(MTG(t.id,mid)&&$('#modal').classList.contains('open'))protoView(t.id,mid)})()}
@@ -2149,25 +2165,25 @@ function protoHtml(t,m){const c='padding:5px 8px;border-bottom:1px solid #e5e7eb
   const kv=(k,v)=>v?`<tr><td style="${c};width:140px;color:#6b7280">${k}</td><td style="${c}">${v}</td></tr>`:'',ppl=v=>esc(splitP(v).map(pName).join(', '));
   const it=m.items||[],dn=it.filter(x=>x.state!=='offen').length,op=it.filter(x=>x.state==='offen'),late=x=>x.state==='offen'&&x.due&&x.due<m.date;let n=0;
   return `<div style="font-family:'Segoe UI',Arial,sans-serif;font-size:13px;color:#1a1d23;max-width:900px">
-  <div style="font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:.5px">Besprechungsprotokoll</div>
+  <div style="font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:.5px">${pk(m).label}</div>
   <div style="margin:2px 0 2px;font-size:19px;font-weight:700">${esc(m.title)}</div><div style="color:#6b7280;margin-bottom:10px">${fmtL(m.date)}${m.place?' · '+esc(m.place):''}</div>
   <table style="${tb}">${kv('Aufgabe (ToDo)',`<b>${esc(t.title)}</b>`)}${kv('Projekt',esc(pids(t).map(i=>P(i)?.name).join(', ')||'Allgemein'))}${kv('Abteilung',esc(D(t.deptId)?.name||''))}${kv('Verantwortlich',ppl(t.who))}
-   ${kv('Zeitraum (Balken)',`${fmt(m.start)} – ${fmt(m.due)}`)}${kv('Status',`${esc(STATUS[m.status]||'')} · Checkliste ${dn}/${it.length} abgeschlossen`)}${kv('Notizen zum ToDo',(m.notes1??m.notes0)?`<span style="white-space:pre-wrap">${esc(m.notes1??m.notes0)}</span>`:'')}${kv('Teilnehmer',ppl(m.part))}${kv('Verteiler',ppl(m.mailTo))}${kv('Protokoll',esc(m.by))}</table>
-  ${it.length||protoEvs(t,m).length?`<div style="${h3}">${++n}. Punkte, Events und Ergebnisse</div><table style="${tb}"><tr><th style="${h}">Nr</th><th style="${h}">Punkt</th><th style="${h}">Status</th><th style="${h}">Wer</th><th style="${h}">Termin</th><th style="${h};width:40%">Notizen (Verlauf · <b>diese Besprechung</b>)</th></tr>
+   ${kv('Zeitraum (Balken)',`${fmt(m.start)} – ${fmt(m.due)}`)}${kv('Status',`${esc(STATUS[m.status]||'')} · Checkliste ${dn}/${it.length} abgeschlossen`)}${kv('Notizen zum ToDo',(m.notes1??m.notes0)?`<span style="white-space:pre-wrap">${esc(m.notes1??m.notes0)}</span>`:'')}${kv('Teilnehmer',ppl(m.part))}${kv('Verteiler',ppl(m.mailTo))}${kv((m.kind||'b')==='b'?'Protokoll':'Erstellt von',esc(m.by))}</table>
+  ${it.length||protoEvs(t,m).length?`<div style="${h3}">${++n}. Punkte, Events und Ergebnisse</div><table style="${tb}"><tr><th style="${h}">Nr</th><th style="${h}">Punkt</th><th style="${h}">Status</th><th style="${h}">Wer</th><th style="${h}">Termin</th><th style="${h};width:40%">Notizen (Verlauf · <b>${(m.kind||'b')==='b'?'diese Besprechung':'aktuell'}</b>)</th></tr>
    ${it.map(x=>`<tr><td style="${c}">${x.nr}</td><td style="${c}">${esc(x.title)}${x.req?' <span style="color:#d4a017">★</span>':''}</td><td style="${c};white-space:nowrap;color:${x.state==='ok'?'#15803d':x.state==='risk'?'#d33b2c':'#1a1d23'}">${MST[x.state]||x.state}${x.state==='ok'&&x.doneAt?`<br><span style="color:#6b7280;font-size:11px">${fmt(x.doneAt)}</span>`:''}</td><td style="${c};white-space:nowrap"><b>${esc(initials(x.who||t.who||''))}</b></td><td style="${c};white-space:nowrap;${late(x)?'color:#d33b2c;font-weight:600':''}">${x.due?fmt(x.due):''}</td><td style="${c};white-space:pre-wrap">${(()=>{const pn=protoNotes(t,m,x);return pn.hist.map(n=>`<div style="color:#6b7280;font-size:11.5px;margin-top:2px">${fmt(n.d)}${n.by?' '+esc(n.by):''}: ${esc(n.text)}</div>`).join('')+pn.cur.map(n=>`<div style="margin-top:3px"><b>${fmt(n.d||m.date)}:</b> ${esc(n.text)}</div>`).join('')+pFiles(t,x)})()}</td></tr>${pImgRow(t,m,x,c)}`).join('')}${(()=>{const ev=protoEvs(t,m);return ev.length?`<tr><td colspan="6" style="${h};padding-top:9px">Events zum Balken</td></tr>${ev.map((e,k)=>{const dn=evDone(e),sg=sigOf(e),ol=(e.links||[]).filter(l=>!(isImgPath(l.path)&&LIMG[l.path]));
      return `<tr><td style="${c}">E${k+1}</td><td style="${c}">${TICON[e.type]||'◆'} <b style="${sg==='kritisch'?'color:#d33b2c':sg==='positiv'?'color:#15803d':''}">${esc(e.title)}</b>${evRole(t,e)?`<div style="color:#6b7280;font-size:11px">${evRole(t,e)}-Event · ${esc(tLabel(e.type))}</div>`:`<div style="color:#6b7280;font-size:11px">${esc(tLabel(e.type))}</div>`}</td><td style="${c};white-space:nowrap;color:${dn?'#15803d':'#1a1d23'}">${dn?'■ eingetreten':'◌ geplant'}</td><td style="${c};white-space:nowrap"><b>${esc(initials(e.who||''))}</b></td><td style="${c};white-space:nowrap;${!dn&&e.date<m.date?'color:#d33b2c;font-weight:600':''}">${fmt(e.date)}</td><td style="${c};white-space:pre-wrap">${esc((e.notes||'').trim())}${ol.length?`<div style="color:#6b7280;font-size:11px;margin-top:3px">📎 ${ol.map(l=>esc(l.label||baseName(l.path))).join(' · ')}</div>`:''}</td></tr>${pEvImgRow(e,c)}`}).join('')}`:''})()}</table>`:''}
 
   <div style="color:#9ca3af;font-size:11px;margin-top:18px">Erstellt mit Projekt-Cockpit · ${tsNice(m.ts)}</div></div>`}
 function protoText(t,m){const it=m.items||[],L=[],ppl=v=>splitP(v).map(pName).join(', ');
-  L.push(`BESPRECHUNGSPROTOKOLL: ${m.title}`,`${fmtL(m.date)}${m.place?' · '+m.place:''}`,'',`Aufgabe: ${t.title}`,`Projekt: ${pids(t).map(i=>P(i)?.name).join(', ')||'Allgemein'}`,`Verantwortlich: ${ppl(t.who)||'—'}`,...((m.notes1??m.notes0)?[`Notizen zum ToDo:\n${m.notes1??m.notes0}`]:[]),
+  L.push(`${pk(m).label.toUpperCase()}: ${m.title}`,`${fmtL(m.date)}${m.place?' · '+m.place:''}`,'',`Aufgabe: ${t.title}`,`Projekt: ${pids(t).map(i=>P(i)?.name).join(', ')||'Allgemein'}`,`Verantwortlich: ${ppl(t.who)||'—'}`,...((m.notes1??m.notes0)?[`Notizen zum ToDo:\n${m.notes1??m.notes0}`]:[]),
     `Stand: ${fmt(m.start)} – ${fmt(m.due)} · ${STATUS[m.status]||''} · Checkliste ${it.filter(x=>x.state!=='offen').length}/${it.length}`);
-  if(m.part)L.push(`Teilnehmer: ${ppl(m.part)}`);if(m.by)L.push(`Protokoll: ${m.by}`);
+  if(m.part)L.push(`Teilnehmer: ${ppl(m.part)}`);if(m.by)L.push(`${(m.kind||'b')==='b'?'Protokoll':'Erstellt von'}: ${m.by}`);
   {const ev=protoEvs(t,m);if(ev.length){L.push('','EVENTS ZUM BALKEN');ev.forEach((e,k)=>{L.push(`E${k+1}. ${evDone(e)?'■ eingetreten':'◌ geplant'} – ${e.title}${e.who?' · '+initials(e.who):''} · ${fmt(e.date)}`);if((e.notes||'').trim())L.push('   '+e.notes.trim().replace(/\n/g,'\n   '))})}}
   if(it.length){L.push('','PUNKTE UND ERGEBNISSE');it.forEach(x=>{L.push(`${x.nr}. ${MST[x.state]||x.state} – ${x.title}${x.who||t.who?' · '+initials(x.who||t.who):''}${x.due?' · Termin '+fmt(x.due):''}${x.state==='ok'&&x.doneAt?' · erledigt '+fmt(x.doneAt):''}`);{const pn=protoNotes(t,m,x);pn.hist.forEach(n=>L.push(`   ${fmt(n.d)}${n.by?' '+n.by:''}: ${n.text.replace(/\n/g,' ')}${(n.imgs||[]).length?' [Bild]':''}`));pn.cur.forEach(n=>L.push(`   ${fmt(n.d||m.date)}: `+n.text.replace(/\n/g,'\n   ')+((n.imgs||[]).length?' [Bild]':'')))}})}
 
 L.push('','Erstellt mit Projekt-Cockpit');return L.join('\n')}
 async function protoView(tid,mid){const t=T(tid),m=MTG(tid,mid);if(!m)return;await protoPreload(t);
-  modal('Protokoll',`${m.file?`<div class="pfile">📄 Abgelegt: <a onclick="openLink(${esc(JSON.stringify(m.file))})" title="${esc(m.file)}">${esc(baseName(m.file))}</a> <button class="ghost sm" onclick="API().reveal(${esc(JSON.stringify(m.file))})">Ordner öffnen</button></div>`:DESK&&!protoDir(t)?`<div class="pfile muted">Tipp: Im Projekt eine „Ablage für Protokolle“ eintragen – dann wird das PDF dort automatisch gespeichert.</div>`:''}<div class="proto">${protoHtml(t,m)}</div>`,[{l:'Löschen',c:'danger left',f:()=>protoDel(tid,mid)},{l:'Schließen',f:closeModal},{l:'✎ Überarbeiten',f:()=>{closeModal();meetingDlg(tid,mid)}},{l:'Kopieren',f:()=>protoCopy(tid,mid)},{l:'PDF',f:()=>protoPdf(tid,mid)},{l:'✉ Als Mail öffnen',c:'pri',f:()=>protoMail(tid,mid)}]);
+  modal(pk(m).label,`${m.file?`<div class="pfile">📄 Abgelegt: <a onclick="openLink(${esc(JSON.stringify(m.file))})" title="${esc(m.file)}">${esc(baseName(m.file))}</a> <button class="ghost sm" onclick="API().reveal(${esc(JSON.stringify(m.file))})">Ordner öffnen</button></div>`:DESK&&!protoDir(t)?`<div class="pfile muted">Tipp: Im Projekt eine „Ablage für Protokolle“ eintragen – dann wird das PDF dort automatisch gespeichert.</div>`:''}<div class="proto">${protoHtml(t,m)}</div>`,[{l:'Löschen',c:'danger left',f:()=>protoDel(tid,mid)},{l:'Schließen',f:closeModal},{l:'✎ Überarbeiten',f:()=>{closeModal();meetingDlg(tid,mid)}},{l:'Kopieren',f:()=>protoCopy(tid,mid)},{l:'PDF',f:()=>protoPdf(tid,mid)},{l:'✉ Als Mail öffnen',c:'pri',f:()=>protoMail(tid,mid)}]);
   $('.dlg').classList.add('wide');placeDlg()}
 async function protoDel(tid,mid){const t=T(tid),m=MTG(tid,mid);if(!m)return;if(!await askP(`Protokoll „${m.title}“ vom ${fmt(m.date)} löschen?\nDie Notizen dieser Besprechung an den Checklisten-Punkten, ihr Eintrag in der ToDo-Notiz und das 👥-Event im Balken werden ebenfalls entfernt.${m.file?'\nDie abgelegte Datei bleibt im Ordner erhalten.':''}`))return;
   t.meetings=t.meetings.filter(x=>x.id!==mid);(t.steps||[]).forEach(s=>{if(s.notes)s.notes=s.notes.filter(n=>n.mid!==mid)});const b=genBlock(m);if(b&&t.notes)t.notes=t.notes.includes('\n\n'+b)?t.notes.replace('\n\n'+b,''):t.notes.replace(b,'').trim();S.events=S.events.filter(e=>e.meetingId!==mid);
@@ -2176,7 +2192,7 @@ async function protoCopy(tid,mid){const t=T(tid),m=MTG(tid,mid);await protoPrelo
   try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([txt],{type:'text/plain'})})]);toast('Protokoll kopiert – in Outlook/Word mit Strg+V einfügen.')}
   catch(e){try{await navigator.clipboard.writeText(txt);toast('Protokoll als Text kopiert.')}catch(e2){toast('Kopieren nicht möglich.')}}}
 function protoDoc(t,m,autoPrint){return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Protokoll ${esc(m.title)} ${m.date}</title><style>@page{size:A4;margin:14mm}body{margin:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}@media screen{body{padding:20px;background:#f3f4f6}body>div{background:#fff;padding:24px;margin:auto;box-shadow:0 1px 3px rgba(0,0,0,.15)}}</style></head><body>${protoHtml(t,m)}${autoPrint?'<script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script>':''}</body></html>`}
-const protoName=(t,m)=>`Protokoll_${m.date}_${trunc(m.title.replace(/^Besprechung:\s*/,''),40).replace(/[^\wäöüÄÖÜß-]+/g,'_').replace(/_+$/,'')}`;
+const protoName=(t,m)=>`${pk(m).short}_${m.date}_${trunc(m.title.replace(/^(Besprechung|Statusinfo|Aktennotiz):\s*/,''),40).replace(/[^\wäöüÄÖÜß-]+/g,'_').replace(/_+$/,'')}`;
 async function protoPdf(tid,mid){const t=T(tid),m=MTG(tid,mid);await protoPreload(t);
   if(DESK&&protoDir(t)){toast('PDF wird erzeugt …');const f=await protoStore(t,m,true);if(f){toast('PDF abgelegt: '+baseName(f),'Öffnen',()=>openLink(f));protoView(tid,mid)}return}
   if(DESK){toast('PDF wird erzeugt …');const r=await API().save_pdf(protoName(t,m)+'.pdf',protoDoc(t,m,false));
@@ -2185,9 +2201,9 @@ async function protoPdf(tid,mid){const t=T(tid),m=MTG(tid,mid);await protoPreloa
   const w=window.open('','_blank');if(w){w.document.write(protoDoc(t,m,true));w.document.close()}else download(protoName(t,m)+'.html',protoDoc(t,m,true),'text/html')}
 const b64wrap=s=>s.replace(/.{1,76}/g,'$&\r\n');
 function protoMailBody(t,m){const op=(m.items||[]).filter(x=>x.state==='offen');
-  const text=[`Hallo zusammen,`,'',`anbei das Protokoll der Besprechung „${m.title}“ vom ${fmtL(m.date)}.`,...(op.length?['','Offene Checkpunkte:',...op.map(x=>`– ${x.title} · ${initials(x.who||t.who||'')||'—'} · ${x.due?'bis '+fmt(x.due):'ohne Termin'}`)]:[]),'','Viele Grüße',m.by||S.meta.user||''].join('\n');
+  const text=[`Hallo zusammen,`,'',pk(m).mail(t,m),...(op.length?['','Offene Checkpunkte:',...op.map(x=>`– ${x.title} · ${initials(x.who||t.who||'')||'—'} · ${x.due?'bis '+fmt(x.due):'ohne Termin'}`)]:[]),'','Viele Grüße',m.by||S.meta.user||''].join('\n');
   const html=`<div style="font-family:'Segoe UI',Arial,sans-serif;font-size:14px">${esc(text).replace(/\n/g,'<br>')}</div>`;return {text,html}}
-async function protoMail(tid,mid){const t=T(tid),m=MTG(tid,mid);if(!m)return;await protoPreload(t);const subj=`Protokoll: ${m.title} (${fmt(m.date)})`,name=protoName(t,m),{text,html}=protoMailBody(t,m);
+async function protoMail(tid,mid){const t=T(tid),m=MTG(tid,mid);if(!m)return;await protoPreload(t);const subj=`${pk(m).short}: ${m.title.replace(/^(Besprechung|Statusinfo|Aktennotiz):\s*/,'')} (${fmt(m.date)})`,name=protoName(t,m),{text,html}=protoMailBody(t,m);
   if(DESK){toast('Mail-Entwurf wird vorbereitet …');if(protoDir(t))await protoStore(t,m,true);const x=await API().mail_draft(subj,text,html,name,protoDoc(t,m,false),m.file||null);
     if(!x||!x.ok){toast('Mail-Entwurf konnte nicht geöffnet werden'+(x&&x.error?': '+x.error:'')+' – Protokoll als PDF speichern und selbst anhängen.');return}
     toast(x.pdf?'Mail-Entwurf mit dem Protokoll als PDF geöffnet – Empfänger eintragen und senden.':'Mail-Entwurf geöffnet (Protokoll als HTML-Anhang, PDF war nicht möglich).')}
@@ -2199,7 +2215,7 @@ async function protoMail(tid,mid){const t=T(tid),m=MTG(tid,mid);if(!m)return;awa
     toast('Mail-Entwurf (.eml) heruntergeladen – per Doppelklick öffnen, Empfänger eintragen, senden.')}
   m.mailed=new Date().toISOString();commit('Protokoll als Mail','todo',t,`${t.title} – Protokoll „${m.title}“ vom ${fmt(m.date)} als Mail-Entwurf geöffnet`)}
 function meetList(x){const L=(x.meetings||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));
-  return L.length?L.map(m=>`<div class="lnk" onclick="protoView('${x.id}','${m.id}')"><span>📝</span><span style="flex:1">${esc(m.title)}<br><span class="muted" style="font-size:11.5px">${fmt(m.date)} · ${(m.items||[]).filter(i=>i.note).length} Punkt-Notiz(en)${m.file?' · 📄 abgelegt':''}${m.edited?' · überarbeitet':''}${m.mailed?' · ✉ als Mail':''}</span></span></div>`).join(''):'<span class="muted">— noch keine</span>'}
+  return L.length?L.map(m=>`<div class="lnk" onclick="protoView('${x.id}','${m.id}')"><span title="${pk(m).label}">${pk(m).icon}</span><span style="flex:1">${esc(m.title)}<br><span class="muted" style="font-size:11.5px">${fmt(m.date)} · ${(m.items||[]).filter(i=>i.note).length} Punkt-Notiz(en)${m.file?' · 📄 abgelegt':''}${m.edited?' · überarbeitet':''}${m.mailed?' · ✉ als Mail':''}</span></span></div>`).join(''):'<span class="muted">— noch keine</span>'}
 function renderDrawer(){
   const dr=$('#drawer'),x=UI.sel&&X_(UI.sel);
   if(!x){dr.classList.remove('open');return}
@@ -2211,7 +2227,7 @@ function renderDrawer(){
    <div class="db"><div class="kv"><span>Projekte</span><span>${chips(x)}${pids(x).length===1?' '+esc(P(pids(x)[0]).name):''}</span><span>Abteilung</span><span>${dchip(x.deptId)||'—'}</span>
     <span>Wer</span><span>${esc(x.who||'—')}</span>${isE?`<span>Datum</span><span>${fmt(x.date)}</span><span>Phase</span><span>${esc(findPhaseName(x.phaseId)||'—')}</span>`:`<span>Zeitraum</span><span>${fmt(x.start)} – ${fmt(x.due)}</span><span>Priorität</span><span>${PRIO[x.prio]}</span>`}</div>
     ${!isE?evBox(x):evRoleBox(x)}
-    ${!isE?`<h4 style="display:flex;justify-content:space-between;align-items:center">Checkliste ${x.steps?.length?`<span class="muted" style="text-transform:none">${x.steps.filter(ckClosed).length}/${x.steps.length}</span>`:''}<button class="ghost sm" onclick="editTodo('${x.id}')">bearbeiten</button></h4><div id="dsteps">${stepsView(x)}</div><h4 style="display:flex;justify-content:space-between;align-items:center">Besprechungen / Protokolle <button class="ghost sm" onclick="meetingDlg('${x.id}')" title="Besprechung zu diesem ToDo protokollieren – auf Basis der Checkliste">＋ Protokoll</button></h4>${meetList(x)}`:''}
+    ${!isE?`<h4 style="display:flex;justify-content:space-between;align-items:center">Checkliste ${x.steps?.length?`<span class="muted" style="text-transform:none">${x.steps.filter(ckClosed).length}/${x.steps.length}</span>`:''}<button class="ghost sm" onclick="editTodo('${x.id}')">bearbeiten</button></h4><div id="dsteps">${stepsView(x)}</div><h4 style="display:flex;justify-content:space-between;align-items:center">Protokolle / Infos <button class="ghost sm" onclick="meetingDlg('${x.id}')" title="Besprechungsprotokoll, Statusinfo oder Aktennotiz zu diesem ToDo – auf Basis der Checkliste">＋ Protokoll / Info</button></h4>${meetList(x)}`:''}
     <h4 style="display:flex;justify-content:space-between;align-items:center">Links <span><button class="ghost sm" onclick="addLinkDialog('${x.id}')">＋ ${DESK?'Datei':'Link'}</button>${DESK?`<button class="ghost sm" onclick="addFolderTo('${x.id}')">＋ Ordner</button><button class="ghost sm" onclick="clipFiles().then(ps=>ps.length?addLinksTo('${x.id}',ps):toast('Keine Dateien in der Zwischenablage – im Explorer Strg+C.'))" title="Im Explorer kopierte Dateien einfügen (oder Strg+V)">＋ Einfügen</button>`:''}</span></h4><div id="dlinks">${linkList(x,'',true)}</div>
     ${x.notes?`<h4>Notizen</h4><div style="white-space:pre-wrap;font-size:13px">${esc(x.notes)}</div>`:''}
     ${isE?`<h4>Bewertung</h4><div class="seg">${[['','wie Art'],['neutral','Neutral'],['kritisch','Kritisch'],['positiv','Positiv']].map(([k,l])=>`<button class="sm ${(x.sig||'')===k?'on':''}" onclick="setSig('${x.id}','${k}')">${l}</button>`).join('')}</div>`
