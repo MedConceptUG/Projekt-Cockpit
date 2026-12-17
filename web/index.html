@@ -334,6 +334,7 @@ table.log{border-collapse:collapse;width:100%;background:var(--panel);border:1px
 .cknotes .ckni{font-size:12.5px;margin-bottom:3px}.cknotes .ckni b{cursor:pointer;color:var(--muted);margin-left:4px}
 .pfile{font-size:12.5px;margin-bottom:8px;display:flex;gap:8px;align-items:center}.pfile a{cursor:pointer;color:var(--accent);text-decoration:underline}
 .proto{background:#fff;color:#1a1d23;padding:10px 12px;border-radius:8px;max-height:65vh;overflow:auto}
+.form .evbrow .evbchk,.evbrow .evbchk{display:flex;flex-direction:row;align-items:center;gap:4px;font-size:12px;white-space:nowrap;min-width:92px;margin:0}.evbrow .evbchk input{width:auto}.evbrow .evbt{flex:1;min-width:0}.evbrow.ok .evbt{color:var(--muted)}
 .ckm{font-size:11.5px;color:var(--muted);margin-top:1px}.ckm b{color:var(--ink)}.ckm .late{color:var(--late);font-weight:600}
 .ckdet input,.ckdet textarea{font-size:13px}
 .ckwarn{color:var(--late);font-weight:600;margin-bottom:4px}
@@ -945,6 +946,28 @@ const rkOpen=s=>!(s.risk&&s.risk.todoId&&T(s.risk.todoId)&&T(s.risk.todoId).stat
 function rkBadge(t){const L=rkSteps(t);if(!L.length)return '';const o=L.filter(rkOpen).length;
   return `<span class="rkb ${o?'':'done'}" onmousedown="event.stopPropagation()" onclick="event.stopPropagation();selItem('${t.id}')" title="${esc(L.map(s=>`⚠ ${s.title} übergangen am ${fmt(s.risk?.date)} – ${s.risk?.reason||''} (akzeptiert: ${s.risk?.by||''})${rkOpen(s)?'':' · nachgeholt'}`).join('\n'))}">⚠${L.length}</span>`}
 let CE=[],CK_ACT=null,CK_NOTE=null;
+/* ===== Events zum Balken im ToDo-Dialog – wie Checkpunkte: eingetreten, Wer, Termin, Notizen ===== */
+let EVB=[],EVB_OPEN=null;
+const barEvents=t=>t&&t.id?S.events.filter(e=>e.todoId===t.id||e.id===t.eventId||e.id===t.endEventId).sort((a,b)=>(a.date||'').localeCompare(b.date||'')):[];
+const evRole=(t,e)=>e.id===t.eventId?'Start':e.id===t.endEventId?'Abschluss':e.meetingId?'Besprechung':'';
+function evbBox(t){EVB=barEvents(t).map(e=>({id:e.id,title:e.title,type:e.type,role:evRole(t,e),who:e.who||'',date:e.date||'',done:evDone(e),was:evDone(e),notes:e.notes||'',coupled:(e.id===t.eventId||e.id===t.endEventId)&&!evDone(e)}));EVB_OPEN=null;
+  return t.id?`<div class="full"><div class="ckhead"><b>Events zum Balken</b> <span class="muted" style="font-size:12px">${EVB.length?`${EVB.filter(x=>x.done).length}/${EVB.length} eingetreten`:'– noch keine'}</span></div><div id="f_evb" class="ckbox">${evbRows()}</div></div>`:''}
+function evbRows(){return EVB.length?EVB.map((x,i)=>`<div class="ckrow evbrow ${x.done?'ok':''}"><div class="ckline">
+    <label class="evbchk" title="${x.done?'eingetreten – Haken entfernen = wieder geplant':'als eingetreten markieren'}"><input type="checkbox" ${x.done?'checked':''} onchange="EVB[${i}].done=this.checked;evbRender()"> ${x.done?'eingetreten':'geplant'}</label>
+    <span class="evbt">${TICON[x.type]||'◆'} ${esc(x.title)}${x.role?` <span class="muted" style="font-size:11px">(${x.role})</span>`:''}</span>
+    <button class="ghost sm ${EVB_OPEN===i?'on':''}" title="Notizen zum Event" onclick="EVB_OPEN=EVB_OPEN===${i}?null:${i};evbRender()">💬${x.notes.trim()?'<sup>•</sup>':''}</button></div>
+   <div class="ckmeta"><label>Wer<input list="people" value="${esc(x.who)}" onchange="EVB[${i}].who=this.value.trim()"></label>
+    <label title="${x.coupled?'Geplantes Start-/Abschluss-Event – Termin folgt dem Balken':''}">${x.done?'eingetreten am':'Termin'}<input type="date" value="${x.date}" ${x.coupled?'disabled':''} onchange="EVB[${i}].date=this.value"></label></div>
+   ${EVB_OPEN===i?`<div class="ckdet cknotes"><textarea rows="4" placeholder="Notizen / Punkte zum Event – mehrere Zeilen möglich" oninput="EVB[${i}].notes=this.value">${esc(x.notes)}</textarea></div>`:x.notes.trim()?`<div class="cknote" style="cursor:pointer" onclick="EVB_OPEN=${i};evbRender()"><span class="ntext">${esc(trunc(x.notes.trim(),160))}</span></div>`:''}</div>`).join(''):'<div class="muted" style="font-size:12.5px">Events, die zu diesem Balken gehören (Start, Abschluss, Ereignisse im Balken), erscheinen hier.</div>'}
+function evbRender(){const el=$('#f_evb');if(el)el.innerHTML=evbRows()}
+/* beim Speichern des ToDos übernehmen */
+function evbApply(t){const out=[];EVB.forEach(x=>{const e=E(x.id);if(!e)return;const ch=[];
+    if((e.who||'')!==x.who){e.who=x.who;ch.push('Wer: '+(x.who||'–'))}
+    if((e.notes||'')!==x.notes){e.notes=x.notes;ch.push('Notizen')}
+    if(!x.coupled&&x.date&&e.date!==x.date){ch.push(`Termin: ${fmt(e.date)} → ${fmt(x.date)}`);e.date=x.date}
+    if(x.done&&!x.was){out.push(...occurEvent(e,false))}
+    else if(!x.done&&x.was){e.done=false;S.log.unshift(logEntry('geplant','event',e,`${e.title} – wieder auf geplant gesetzt`))}
+    if(ch.length)S.log.unshift(logEntry('geändert','event',e,`${e.title} – ${ch.join('; ')}`))});return out}
 function stepsBox(t){CE=(t.steps||[]).map(s=>JSON.parse(JSON.stringify(s)));CK_ACT=null;CK_NOTE=null;CK_EDIT=null;CK_NEW={text:'',imgs:[]};
   const tpls=S.templates||[];
   return `<div class="full ckbox"><div class="ckhead"><span>Checkliste <span id="ckprog" class="muted"></span></span><span class="ckact">
@@ -1063,7 +1086,7 @@ function editTodo(id,pre={}){if(id||!pre.start)UI.newRows=null;
     <label>Fällig bis<input type="date" id="f_due" value="${t.due||''}"></label>
     <label>Status<select id="f_status">${opts(STATUS,t.status)}</select></label>
     <label>Priorität<select id="f_prio">${opts(PRIO,t.prio)}</select></label>
-    <label class="full">Notizen / Dokumentation<textarea id="f_notes" rows="3">${esc(t.notes)}</textarea></label>${stepsBox(t)}${linksBox(t.links)}${rel}</div>`,
+    <label class="full">Notizen / Dokumentation<textarea id="f_notes" rows="3">${esc(t.notes)}</textarea></label>${stepsBox(t)}${evbBox(t)}${linksBox(t.links)}${rel}</div>`,
   [...(id?[{l:'Löschen',c:'danger left',f:()=>delTodo(id)}]:[]),{l:'Abbrechen',f:closeModal},{l:'Speichern',c:'pri',f:()=>saveTodo(id)}]);
   fillEvSel(t.eventId,t.endEventId||'');renderLE();renderCE();
 }
@@ -1088,9 +1111,10 @@ function saveTodo(id){
   closeModal();d.projectIds.forEach(pid=>ensureProjectDept(pid,d.deptId));d.projectId=d.projectIds[0]||'';
   const roles=t=>{if(t.eventId==='__new')t.eventId=newRoleEvent(t,'st');if(t.endEventId==='__new')t.endEventId=newRoleEvent(t,'en')};
   roles(d);
+  const evMsg=id?evbApply(T(id)):[];
   if(id){const t=T(id),ch=diffText(t,d),was=t.status,tm=['start','due','eventId','endEventId'].some(k=>(t[k]||'')!==(d[k]||''));Object.assign(t,d);if(d.status==='erledigt'&&was!=='erledigt')t.doneAt=TODAY();if(d.status!=='erledigt')t.doneAt=null;applyRisks(t);
     const mv=tm?applyCouple(t.id):[],fin=d.status==='erledigt'&&was!=='erledigt'?closeEndEvent(t):[];if(d.status!=='erledigt'&&was==='erledigt')reopenEnd(t);
-    if(ch||mv.length||fin.length)commit('geändert','todo',t,`${t.title} – ${ch||'Events'}`);else render();
+    if(ch||mv.length||fin.length)commit('geändert','todo',t,`${t.title} – ${ch||'Events'}`);else{persist();render()}if(evMsg.length)toast(evMsg.join(' · '));
     coupleToast(mv,fin);if(d.status==='erledigt'&&was!=='erledigt'&&!t.endEventId)askResult(t)}
   else{const t={id:uid(),created:TODAY(),...d};if(UI.newRows){t.rows=UI.newRows;UI.newRows=null}if(t.status==='erledigt')t.doneAt=TODAY();S.todos.push(t);applyRisks(t);
     const mv=applyCouple(t.id);
@@ -2100,7 +2124,7 @@ const LIMGP={};
 function loadLimg(p){if(LIMGP[p])return LIMGP[p];return LIMGP[p]=(async()=>{LIMG[p]=null;if(!DESK)return null;
   try{const r=await API().read_b64(p);if(r&&r.ok){const e=((p.match(/\.(\w+)$/)||[])[1]||'').toLowerCase(),mime={png:'image/png',gif:'image/gif',webp:'image/webp',bmp:'image/bmp'}[e]||'image/jpeg';LIMG[p]=await shrinkImg(`data:${mime};base64,${r.b64}`)}}catch(e){}
   if(!LIMG[p])setTimeout(()=>{delete LIMGP[p]},30000);return LIMG[p]})()}
-async function protoPreload(t){if(!DESK||!t)return;for(const s of t.steps||[])for(const l of s.links||[])if(isImgPath(l.path))await loadLimg(l.path)}
+async function protoPreload(t){if(!DESK||!t)return;for(const s of [...(t.steps||[]),...barEvents(t)])for(const l of s.links||[])if(isImgPath(l.path))await loadLimg(l.path)}
 /* Vorschaubilder für als Datei angehängte Bilder: <img data-limg="Pfad"> wird automatisch befüllt */
 const limgThumbs=links=>{const im=(links||[]).filter(l=>isImgPath(l.path));return im.length&&DESK?`<div class="nimgs">${im.map(l=>`<span class="nimg"><img data-limg="${esc(l.path)}" alt="" title="${esc(l.label||baseName(l.path))} – Klick öffnet die Datei" onclick="openLink(${esc(JSON.stringify(l.path))})"></span>`).join('')}</div>`:''};
 function limgFill(root){(root||document).querySelectorAll('img[data-limg]:not([src])').forEach(async im=>{const p=im.dataset.limg,d=await loadLimg(p);if(d)im.src=d;else im.closest('.nimg')?.remove()})}
@@ -2114,6 +2138,11 @@ function pImgRow(t,m,x,c){const pn=protoNotes(t,m,x),s=(t.steps||[]).find(y=>y.i
   if(!L.length)return '';
   return `<tr><td style="${c};border-top:0"></td><td colspan="5" style="${c};border-top:0;padding-top:0">${L.map(b=>`<div style="display:inline-block;vertical-align:top;margin:0 8px 8px 0;text-align:center"><img src="${b.src}" style="height:120px;max-width:195px;object-fit:contain;border:1px solid #e5e7eb;border-radius:4px;display:block"><div style="color:#6b7280;font-size:10px;margin-top:2px;max-width:195px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(b.cap)}</div></div>`).join('')}</td></tr>`}
 const pImgs=ids=>(ids||[]).filter(IMG).map(id=>`<img src="${IMG(id)}" style="max-width:240px;max-height:180px;margin:3px 4px 0 0;border:1px solid #e5e7eb;border-radius:4px">`).join('');
+/* Events zum Balken für das Protokoll – immer aktuell; bei späteren Besprechungen nur bis dahin */
+function protoEvs(t,m){const nx=(t.meetings||[]).filter(y=>y.id!==m.id&&(y.date>m.date||y.date===m.date&&(y.ts||'')>(m.ts||''))).map(y=>y.date).sort()[0];
+  return barEvents(t).filter(e=>!e.meetingId&&(!nx||e.date<nx))}
+function pEvImgRow(e,c){const L=(e.links||[]).filter(l=>isImgPath(l.path)&&LIMG[l.path]);if(!L.length)return '';
+  return `<tr><td style="${c};border-top:0"></td><td colspan="5" style="${c};border-top:0;padding-top:0">${L.map(l=>`<div style="display:inline-block;vertical-align:top;margin:0 8px 8px 0;text-align:center"><img src="${LIMG[l.path]}" style="height:120px;max-width:195px;object-fit:contain;border:1px solid #e5e7eb;border-radius:4px;display:block"><div style="color:#6b7280;font-size:10px;margin-top:2px;max-width:195px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(l.label||baseName(l.path))}</div></div>`).join('')}</td></tr>`}
 function protoHtml(t,m){const c='padding:5px 8px;border-bottom:1px solid #e5e7eb;vertical-align:top;text-align:left',h=c+';background:#f3f4f6;font-weight:600;font-size:12px',
     tb='border-collapse:collapse;width:100%;font-size:13px;margin:0 0 6px',h3='break-after:avoid;page-break-after:avoid;font-weight:700;font-size:14px;margin:16px 0 6px;padding-bottom:3px;border-bottom:2px solid #1a1d23';
   const kv=(k,v)=>v?`<tr><td style="${c};width:140px;color:#6b7280">${k}</td><td style="${c}">${v}</td></tr>`:'',ppl=v=>esc(splitP(v).map(pName).join(', '));
@@ -2123,17 +2152,16 @@ function protoHtml(t,m){const c='padding:5px 8px;border-bottom:1px solid #e5e7eb
   <div style="margin:2px 0 2px;font-size:19px;font-weight:700">${esc(m.title)}</div><div style="color:#6b7280;margin-bottom:10px">${fmtL(m.date)}${m.place?' · '+esc(m.place):''}</div>
   <table style="${tb}">${kv('Aufgabe (ToDo)',`<b>${esc(t.title)}</b>`)}${kv('Projekt',esc(pids(t).map(i=>P(i)?.name).join(', ')||'Allgemein'))}${kv('Abteilung',esc(D(t.deptId)?.name||''))}${kv('Verantwortlich',ppl(t.who))}
    ${kv('Zeitraum (Balken)',`${fmt(m.start)} – ${fmt(m.due)}`)}${kv('Status',`${esc(STATUS[m.status]||'')} · Checkliste ${dn}/${it.length} abgeschlossen`)}${kv('Notizen zum ToDo',(m.notes1??m.notes0)?`<span style="white-space:pre-wrap">${esc(m.notes1??m.notes0)}</span>`:'')}${kv('Teilnehmer',ppl(m.part))}${kv('Verteiler',ppl(m.mailTo))}${kv('Protokoll',esc(m.by))}</table>
-  ${(()=>{const ev=m.evs||protoEvents(t,m);return `<div style="${h3}">${++n}. Ereignisse ${ev.since?`seit der letzten Besprechung (${fmt(ev.since)})`:'seit Beginn des ToDos'}</div>${ev.list.length?`<table style="${tb}"><tr><th style="${h}">Datum</th><th style="${h}">Art</th><th style="${h}">Ereignis / Inhalt</th><th style="${h}">Wer</th></tr>${ev.list.map(e=>`<tr><td style="${c};white-space:nowrap">${fmt(e.date)}</td><td style="${c};white-space:nowrap">${e.icon} ${esc(e.type)}${e.role?`<div style="color:#6b7280;font-size:11px">${e.role}-Event</div>`:''}</td><td style="${c}"><b style="${e.sig==='kritisch'?'color:#d33b2c':e.sig==='positiv'?'color:#15803d':''}">${esc(e.title)}</b>${e.sig==='kritisch'?' <span style="color:#d33b2c;font-size:11px">kritisch</span>':''}${e.notes?`<div style="white-space:pre-wrap;color:#374151;font-size:12px">${esc(e.notes)}</div>`:''}</td><td style="${c}"><b>${esc(initials(e.who))}</b></td></tr>`).join('')}</table>`:'<div style="color:#6b7280">Keine eingetretenen Ereignisse in diesem Zeitraum.</div>'}`})()}
-  ${it.length?`<div style="${h3}">${++n}. Punkte und Ergebnisse</div><table style="${tb}"><tr><th style="${h}">Nr</th><th style="${h}">Punkt</th><th style="${h}">Status</th><th style="${h}">Wer</th><th style="${h}">Termin</th><th style="${h};width:40%">Notizen (Verlauf · <b>diese Besprechung</b>)</th></tr>
-   ${it.map(x=>`<tr><td style="${c}">${x.nr}</td><td style="${c}">${esc(x.title)}${x.req?' <span style="color:#d4a017">★</span>':''}</td><td style="${c};white-space:nowrap;color:${x.state==='ok'?'#15803d':x.state==='risk'?'#d33b2c':'#1a1d23'}">${MST[x.state]||x.state}${x.state==='ok'&&x.doneAt?`<br><span style="color:#6b7280;font-size:11px">${fmt(x.doneAt)}</span>`:''}</td><td style="${c};white-space:nowrap"><b>${esc(initials(x.who||t.who||''))}</b></td><td style="${c};white-space:nowrap;${late(x)?'color:#d33b2c;font-weight:600':''}">${x.due?fmt(x.due):''}</td><td style="${c};white-space:pre-wrap">${(()=>{const pn=protoNotes(t,m,x);return pn.hist.map(n=>`<div style="color:#6b7280;font-size:11.5px;margin-top:2px">${fmt(n.d)}${n.by?' '+esc(n.by):''}: ${esc(n.text)}</div>`).join('')+pn.cur.map(n=>`<div style="margin-top:3px"><b>${fmt(n.d||m.date)}:</b> ${esc(n.text)}</div>`).join('')+pFiles(t,x)})()}</td></tr>${pImgRow(t,m,x,c)}`).join('')}</table>`:''}
+  ${it.length||protoEvs(t,m).length?`<div style="${h3}">${++n}. Punkte, Events und Ergebnisse</div><table style="${tb}"><tr><th style="${h}">Nr</th><th style="${h}">Punkt</th><th style="${h}">Status</th><th style="${h}">Wer</th><th style="${h}">Termin</th><th style="${h};width:40%">Notizen (Verlauf · <b>diese Besprechung</b>)</th></tr>
+   ${it.map(x=>`<tr><td style="${c}">${x.nr}</td><td style="${c}">${esc(x.title)}${x.req?' <span style="color:#d4a017">★</span>':''}</td><td style="${c};white-space:nowrap;color:${x.state==='ok'?'#15803d':x.state==='risk'?'#d33b2c':'#1a1d23'}">${MST[x.state]||x.state}${x.state==='ok'&&x.doneAt?`<br><span style="color:#6b7280;font-size:11px">${fmt(x.doneAt)}</span>`:''}</td><td style="${c};white-space:nowrap"><b>${esc(initials(x.who||t.who||''))}</b></td><td style="${c};white-space:nowrap;${late(x)?'color:#d33b2c;font-weight:600':''}">${x.due?fmt(x.due):''}</td><td style="${c};white-space:pre-wrap">${(()=>{const pn=protoNotes(t,m,x);return pn.hist.map(n=>`<div style="color:#6b7280;font-size:11.5px;margin-top:2px">${fmt(n.d)}${n.by?' '+esc(n.by):''}: ${esc(n.text)}</div>`).join('')+pn.cur.map(n=>`<div style="margin-top:3px"><b>${fmt(n.d||m.date)}:</b> ${esc(n.text)}</div>`).join('')+pFiles(t,x)})()}</td></tr>${pImgRow(t,m,x,c)}`).join('')}${(()=>{const ev=protoEvs(t,m);return ev.length?`<tr><td colspan="6" style="${h};padding-top:9px">Events zum Balken</td></tr>${ev.map((e,k)=>{const dn=evDone(e),sg=sigOf(e),ol=(e.links||[]).filter(l=>!(isImgPath(l.path)&&LIMG[l.path]));
+     return `<tr><td style="${c}">E${k+1}</td><td style="${c}">${TICON[e.type]||'◆'} <b style="${sg==='kritisch'?'color:#d33b2c':sg==='positiv'?'color:#15803d':''}">${esc(e.title)}</b>${evRole(t,e)?`<div style="color:#6b7280;font-size:11px">${evRole(t,e)}-Event · ${esc(tLabel(e.type))}</div>`:`<div style="color:#6b7280;font-size:11px">${esc(tLabel(e.type))}</div>`}</td><td style="${c};white-space:nowrap;color:${dn?'#15803d':'#1a1d23'}">${dn?'■ eingetreten':'◌ geplant'}</td><td style="${c};white-space:nowrap"><b>${esc(initials(e.who||''))}</b></td><td style="${c};white-space:nowrap;${!dn&&e.date<m.date?'color:#d33b2c;font-weight:600':''}">${fmt(e.date)}</td><td style="${c};white-space:pre-wrap">${esc((e.notes||'').trim())}${ol.length?`<div style="color:#6b7280;font-size:11px;margin-top:3px">📎 ${ol.map(l=>esc(l.label||baseName(l.path))).join(' · ')}</div>`:''}</td></tr>${pEvImgRow(e,c)}`}).join('')}`:''})()}</table>`:''}
 
   <div style="color:#9ca3af;font-size:11px;margin-top:18px">Erstellt mit Projekt-Cockpit · ${tsNice(m.ts)}</div></div>`}
 function protoText(t,m){const it=m.items||[],L=[],ppl=v=>splitP(v).map(pName).join(', ');
   L.push(`BESPRECHUNGSPROTOKOLL: ${m.title}`,`${fmtL(m.date)}${m.place?' · '+m.place:''}`,'',`Aufgabe: ${t.title}`,`Projekt: ${pids(t).map(i=>P(i)?.name).join(', ')||'Allgemein'}`,`Verantwortlich: ${ppl(t.who)||'—'}`,...((m.notes1??m.notes0)?[`Notizen zum ToDo:\n${m.notes1??m.notes0}`]:[]),
     `Stand: ${fmt(m.start)} – ${fmt(m.due)} · ${STATUS[m.status]||''} · Checkliste ${it.filter(x=>x.state!=='offen').length}/${it.length}`);
   if(m.part)L.push(`Teilnehmer: ${ppl(m.part)}`);if(m.by)L.push(`Protokoll: ${m.by}`);
-  {const ev=m.evs||protoEvents(t,m);L.push('',`EREIGNISSE ${ev.since?'SEIT DER LETZTEN BESPRECHUNG ('+fmt(ev.since)+')':'SEIT BEGINN DES TODOS'}`);
-   ev.list.length?ev.list.forEach(e=>{L.push(`${fmt(e.date)} ${e.icon} ${e.type}: ${e.title}${e.who?' · '+initials(e.who):''}${e.sig==='kritisch'?' (kritisch)':''}`);if(e.notes)L.push('   '+e.notes.replace(/\n/g,'\n   '))}):L.push('Keine')}
+  {const ev=protoEvs(t,m);if(ev.length){L.push('','EVENTS ZUM BALKEN');ev.forEach((e,k)=>{L.push(`E${k+1}. ${evDone(e)?'■ eingetreten':'◌ geplant'} – ${e.title}${e.who?' · '+initials(e.who):''} · ${fmt(e.date)}`);if((e.notes||'').trim())L.push('   '+e.notes.trim().replace(/\n/g,'\n   '))})}}
   if(it.length){L.push('','PUNKTE UND ERGEBNISSE');it.forEach(x=>{L.push(`${x.nr}. ${MST[x.state]||x.state} – ${x.title}${x.who||t.who?' · '+initials(x.who||t.who):''}${x.due?' · Termin '+fmt(x.due):''}${x.state==='ok'&&x.doneAt?' · erledigt '+fmt(x.doneAt):''}`);{const pn=protoNotes(t,m,x);pn.hist.forEach(n=>L.push(`   ${fmt(n.d)}${n.by?' '+n.by:''}: ${n.text.replace(/\n/g,' ')}${(n.imgs||[]).length?' [Bild]':''}`));pn.cur.forEach(n=>L.push(`   ${fmt(n.d||m.date)}: `+n.text.replace(/\n/g,'\n   ')+((n.imgs||[]).length?' [Bild]':'')))}})}
 
 L.push('','Erstellt mit Projekt-Cockpit');return L.join('\n')}
