@@ -169,6 +169,7 @@ svg.arrows{position:absolute;left:0;top:0;pointer-events:none;z-index:2;overflow
 .msl.review{border-left-color:color-mix(in srgb,var(--acc) 80%,transparent)}
 .msl-lab{position:absolute;z-index:4;font-size:10.5px;line-height:14px;padding:0 4px;border-radius:3px;background:var(--panel);border:1px solid var(--line);white-space:nowrap;cursor:pointer;box-shadow:var(--shadow)}.msl-lab.review{border-color:var(--acc);color:var(--acc)}
 .vac{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--muted) 11%,transparent) 0 6px,color-mix(in srgb,var(--muted) 20%,transparent) 6px 12px);pointer-events:none;z-index:0}
+.vac.p{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--wait) 9%,transparent) 0 6px,color-mix(in srgb,var(--wait) 17%,transparent) 6px 12px)}
 .vac-ax{position:absolute;bottom:1px;height:14px;border-radius:3px;background:color-mix(in srgb,var(--muted) 28%,var(--panel));color:var(--ink);font-size:10px;line-height:14px;padding:0 3px;overflow:hidden;white-space:nowrap;cursor:pointer;z-index:2}
 .vac-ax.p{background:color-mix(in srgb,var(--wait) 30%,var(--panel));bottom:16px}
 .bar .bl:not(.out),.bar .who{position:relative;z-index:2}
@@ -1398,7 +1399,7 @@ function vGantt(){LW=Math.max(LW_MIN,Math.min(LW_MAX,UI.lw||210));
   const AXH=px>=20?62:42;
   /* Urlaub: für alle = graue Spalte über den ganzen Plan; je Person = Markierung oben in der Zeitachse */
   vacs().filter(v=>v.from&&v.to&&v.to>=start&&v.from<=end).forEach((v,i)=>{const a=v.from<start?start:v.from,b=v.to>end?end:v.to,w=(diffDays(a,b)+1)*px,tt=esc(`${v.title}${v.who?' – '+v.who:' – alle'}: ${rng(v.from,v.to)}`);
-    if(!v.who)lines+=`<div class="vac" style="left:${LW+X(a)}px;width:${w}px" title="${tt}"></div>`;
+    lines+=`<div class="vac ${v.who?'p':''}" style="left:${LW+X(a)}px;width:${w}px" title="${tt}"></div>`;
     axis+=`<div class="vac-ax ${v.who?'p':''}" style="left:${X(a)}px;width:${Math.max(w,4)}px" title="${tt}" ondblclick="vacDlg()">${w>=34?(v.who?esc(v.who):'🏖 '+esc(v.title)):''}</div>`});
   if(px>=12){for(let i=0;i<days;i++){const ds_=addDays(start,i),dw=new Date(ds_+'T12:00:00').getDay();
     if(dw!==1)lines+=`<div class="vl d" style="left:${LW+i*px}px"></div>`;
