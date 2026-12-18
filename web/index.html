@@ -618,8 +618,8 @@ function toWorkbook(){
   add('ToDos',['ID','Projekt','Abteilung','Titel','Wer','Start','Fällig','Status','Priorität','Auslöser-ID','Auslöser (Event)','Abschluss-Event-ID','Abschluss-Event','Weitere Ursachen-IDs','Notizen','Verteiler','Links','Angelegt','Erledigt am','Zeilen'],
     S.todos.map(t=>({ID:t.id,Projekt:pns(t),Abteilung:dn(t.deptId),Titel:t.title,Wer:t.who||'',Start:xd(t.start),'Fällig':xd(t.due),Status:STATUS[t.status],'Priorität':PRIO[t.prio],'Auslöser-ID':t.eventId||'','Auslöser (Event)':E(t.eventId)?.title||'','Abschluss-Event-ID':t.endEventId||'','Abschluss-Event':E(t.endEventId)?.title||'','Weitere Ursachen-IDs':(t.causes||[]).join(', '),Notizen:t.notes||'',Verteiler:t.mailTo||'',Angelegt:xd(t.created),'Erledigt am':xd(t.doneAt),Zeilen:rowsOut(t),Links:linksOut(t)})),
     {Titel:44,Notizen:40,'Auslöser (Event)':32,Wer:18,Abteilung:20,ID:14,'Auslöser-ID':14});
-  add('Events',['ID','Projekt','Abteilung','Phase','Datum','Eingetreten','Art','Bewertung','Titel','Wer','Während ToDo-ID','Während ToDo','Ursachen-IDs','Ursachen (Titel)','Notizen','Links','Zeilen'],
-    S.events.map(e=>({ID:e.id,Projekt:pns(e),Abteilung:dn(e.deptId),Phase:findPhaseName(e.phaseId),Datum:xd(e.date),Eingetreten:evDone(e)?'ja':'geplant','Während ToDo-ID':e.todoId||'','Während ToDo':T(e.todoId)?.title||'',Art:tLabel(e.type),Bewertung:e.sig?SIG[e.sig]:'',Titel:e.title,Wer:e.who||'','Ursachen-IDs':(e.causes||[]).join(', '),'Ursachen (Titel)':(e.causes||[]).map(c=>X_(c)?.title).filter(Boolean).join(' | '),Notizen:e.notes||'',Zeilen:rowsOut(e),Links:linksOut(e)})),
+  add('Events',['ID','Projekt','Abteilung','Phase','Datum','Eingetreten','Art','Bewertung','Titel','Wer','Während ToDo-ID','Während ToDo','Ursachen-IDs','Ursachen (Titel)','Notizen','Bilder','Links','Zeilen'],
+    S.events.map(e=>({ID:e.id,Projekt:pns(e),Abteilung:dn(e.deptId),Phase:findPhaseName(e.phaseId),Datum:xd(e.date),Eingetreten:evDone(e)?'ja':'geplant','Während ToDo-ID':e.todoId||'','Während ToDo':T(e.todoId)?.title||'',Art:tLabel(e.type),Bewertung:e.sig?SIG[e.sig]:'',Titel:e.title,Wer:e.who||'','Ursachen-IDs':(e.causes||[]).join(', '),'Ursachen (Titel)':(e.causes||[]).map(c=>X_(c)?.title).filter(Boolean).join(' | '),Notizen:e.notes||'',Bilder:(e.imgs||[]).join(','),Zeilen:rowsOut(e),Links:linksOut(e)})),
     {Titel:40,Notizen:44,'Ursachen (Titel)':40,'Ursachen-IDs':22,Wer:22,Abteilung:20,Art:18,ID:14});
   add('Projekte',['ID','Name','Kürzel','Farbe','Status','Verantwortlich','Ziel','Abteilungen','Protokoll-Ablage','Dokumenten-Ablage','Links'],
     S.projects.map(p=>({ID:p.id,Name:p.name,'Kürzel':p.code||'',Farbe:p.color,Status:PSTAT[p.status],Verantwortlich:p.owner||'',Ziel:p.goal||'',Abteilungen:(p.depts||[]).map(dn).join(', '),'Protokoll-Ablage':p.protoDir||'','Dokumenten-Ablage':p.docDir||'',Links:linksOut(p)})),{Name:32,Ziel:40,Abteilungen:50,ID:14,'Protokoll-Ablage':40,Links:60});
@@ -668,7 +668,7 @@ function fromWorkbook(wb){
   const projs=v=>s(v).split(/[,;]/).map(x=>x.trim()).filter(x=>x&&x.toLowerCase()!=='allgemein').map(proj);
   (events||[]).forEach(r=>{if(!s(r.Titel))return;const ps=projs(r.Projekt),pid=ps[0]||'';const did=dept(r.Abteilung);ps.forEach(x=>useDept(x,did));const p=N.projects.find(x=>x.id===pid)||{phases:[]};
     const date=rd(r.Datum)||TODAY();const ph=p.phases.find(x=>x.name.toLowerCase()===s(r.Phase).toLowerCase())||p.phases.find(x=>x.start&&x.end&&x.start<=date&&date<=x.end);
-    N.events.push({links:linksIn(r.Links),rows:rowsIn(r.Zeilen),id:s(r.ID)||uid(),projectIds:ps,projectId:pid,deptId:did,phaseId:ph?.id||'',date,type:N.types.find(t=>t.label.toLowerCase()===s(r.Art).toLowerCase()||t.key===s(r.Art)||t.label.split(' ')[0].toLowerCase()===s(r.Art).toLowerCase())?.key||(N.types.find(t=>t.key==='info')||N.types[0]).key,sig:rev(SIG,r.Bewertung)||'',title:s(r.Titel),who:s(r.Wer),notes:s(r.Notizen),causes:s(r['Ursachen-IDs']).split(/[,;\s]+/).filter(Boolean),created:date,todoId:s(r['Während ToDo-ID']),...(s(r.Eingetreten)?{done:/^(ja|x|1|true|eingetreten)$/i.test(s(r.Eingetreten))}:{})})});
+    N.events.push({links:linksIn(r.Links),rows:rowsIn(r.Zeilen),id:s(r.ID)||uid(),projectIds:ps,projectId:pid,deptId:did,phaseId:ph?.id||'',date,type:N.types.find(t=>t.label.toLowerCase()===s(r.Art).toLowerCase()||t.key===s(r.Art)||t.label.split(' ')[0].toLowerCase()===s(r.Art).toLowerCase())?.key||(N.types.find(t=>t.key==='info')||N.types[0]).key,sig:rev(SIG,r.Bewertung)||'',title:s(r.Titel),who:s(r.Wer),notes:s(r.Notizen),imgs:s(r.Bilder).split(',').filter(Boolean),causes:s(r['Ursachen-IDs']).split(/[,;\s]+/).filter(Boolean),created:date,todoId:s(r['Während ToDo-ID']),...(s(r.Eingetreten)?{done:/^(ja|x|1|true|eingetreten)$/i.test(s(r.Eingetreten))}:{})})});
   (todos||[]).forEach(r=>{if(!s(r.Titel))return;const ps=projs(r.Projekt),pid=ps[0]||'';const did=dept(r.Abteilung);ps.forEach(x=>useDept(x,did));const st=rev(STATUS,r.Status)||'offen';
     N.todos.push({links:linksIn(r.Links),rows:rowsIn(r.Zeilen),id:s(r.ID)||uid(),projectIds:ps,projectId:pid,deptId:did,title:s(r.Titel),who:s(r.Wer),start:rd(r.Start),due:rd(r['Fällig']),status:st,prio:+(rev(PRIO,r['Priorität'])||2),eventId:s(r['Auslöser-ID']),endEventId:s(r['Abschluss-Event-ID']),causes:s(r['Weitere Ursachen-IDs']).split(/[,;\s]+/).filter(Boolean),notes:s(r.Notizen),mailTo:s(r.Verteiler),created:rd(r.Angelegt)||TODAY(),doneAt:rd(r['Erledigt am'])||(st==='erledigt'?TODAY():null)})});
   const stMap={'offen':'offen','erledigt':'ok','n. a.':'na','n.a.':'na','übergangen (risiko)':'risk','übergangen':'risk','risiko':'risk'};
@@ -952,7 +952,7 @@ let CE=[],CK_ACT=null,CK_NOTE=null;
 let EVB=[],EVB_OPEN=null;
 const barEvents=t=>t&&t.id?S.events.filter(e=>e.todoId===t.id||e.id===t.eventId||e.id===t.endEventId).sort((a,b)=>(a.date||'').localeCompare(b.date||'')):[];
 const evRole=(t,e)=>e.id===t.eventId?'Start':e.id===t.endEventId?'Abschluss':e.meetingId?'Besprechung':'';
-function evbBox(t){EVB=barEvents(t).map(e=>({id:e.id,title:e.title,type:e.type,role:evRole(t,e),who:e.who||'',date:e.date||'',done:evDone(e),was:evDone(e),notes:e.notes||'',coupled:(e.id===t.eventId||e.id===t.endEventId)&&!evDone(e)}));EVB_OPEN=null;
+function evbBox(t){EVB=barEvents(t).map(e=>({id:e.id,title:e.title,type:e.type,role:evRole(t,e),who:e.who||'',date:e.date||'',done:evDone(e),was:evDone(e),notes:e.notes||'',imgs:(e.imgs||[]).slice(),coupled:(e.id===t.eventId||e.id===t.endEventId)&&!evDone(e)}));EVB_OPEN=null;
   return t.id?`<div class="full"><div class="ckhead"><b>Events zum Balken</b> <span class="muted" style="font-size:12px">${EVB.length?`${EVB.filter(x=>x.done).length}/${EVB.length} eingetreten`:'– noch keine'}</span></div><div id="f_evb" class="ckbox">${evbRows()}</div></div>`:''}
 function evbRows(){return EVB.length?EVB.map((x,i)=>`<div class="ckrow evbrow ${x.done?'ok':''}"><div class="ckline">
     <label class="evbchk" title="${x.done?'eingetreten – Haken entfernen = wieder geplant':'als eingetreten markieren'}"><input type="checkbox" ${x.done?'checked':''} onchange="EVB[${i}].done=this.checked;evbRender()"> ${x.done?'eingetreten':'geplant'}</label>
@@ -960,12 +960,13 @@ function evbRows(){return EVB.length?EVB.map((x,i)=>`<div class="ckrow evbrow ${
     <button class="ghost sm ${EVB_OPEN===i?'on':''}" title="Notizen zum Event" onclick="EVB_OPEN=EVB_OPEN===${i}?null:${i};evbRender()">💬${x.notes.trim()?'<sup>•</sup>':''}</button></div>
    <div class="ckmeta"><label>Wer<input list="people" value="${esc(x.who)}" onchange="EVB[${i}].who=this.value.trim()"></label>
     <label title="${x.coupled?'Geplantes Start-/Abschluss-Event – Termin folgt dem Balken':''}">${x.done?'eingetreten am':'Termin'}<input type="date" value="${x.date}" ${x.coupled?'disabled':''} onchange="EVB[${i}].date=this.value"></label></div>
-   ${EVB_OPEN===i?`<div class="ckdet cknotes"><textarea rows="4" placeholder="Notizen / Punkte zum Event – mehrere Zeilen möglich" oninput="EVB[${i}].notes=this.value">${esc(x.notes)}</textarea></div>`:x.notes.trim()?`<div class="cknote" style="cursor:pointer" onclick="EVB_OPEN=${i};evbRender()"><span class="ntext">${esc(trunc(x.notes.trim(),160))}</span></div>`:''}</div>`).join(''):'<div class="muted" style="font-size:12.5px">Events, die zu diesem Balken gehören (Start, Abschluss, Ereignisse im Balken), erscheinen hier.</div>'}
+   ${EVB_OPEN===i?`<div class="ckdet cknotes"><textarea rows="4" placeholder="Notizen / Punkte zum Event – mehrere Zeilen möglich, Bilder mit Strg+V oder hineinziehen" oninput="EVB[${i}].notes=this.value" onpaste="(async()=>{const ids=await imgsFrom(event);if(ids.length){EVB[${i}].notes=event.target.value;EVB[${i}].imgs.push(...ids);evbRender()}})()" ondragover="imgDragOver(event)" ondrop="imgDrop(event,ids=>{EVB[${i}].notes=event.target.value;EVB[${i}].imgs.push(...ids);evbRender()})">${esc(x.notes)}</textarea>${imgThumbs(x.imgs,'(k=>{EVB['+i+'].imgs.splice(k,1);evbRender()})')}<button class="ghost sm" style="margin-top:3px" onclick="imgPick(ids=>{EVB[${i}].imgs.push(...ids);evbRender()})">🖼 Bild</button></div>`:x.notes.trim()?`<div class="cknote" style="cursor:pointer" onclick="EVB_OPEN=${i};evbRender()"><span class="ntext">${esc(trunc(x.notes.trim(),160))}</span></div>`:''}${EVB_OPEN!==i?imgThumbs(x.imgs):''}</div>`).join(''):'<div class="muted" style="font-size:12.5px">Events, die zu diesem Balken gehören (Start, Abschluss, Ereignisse im Balken), erscheinen hier.</div>'}
 function evbRender(){const el=$('#f_evb');if(el)el.innerHTML=evbRows()}
 /* beim Speichern des ToDos übernehmen */
 function evbApply(t){const out=[];EVB.forEach(x=>{const e=E(x.id);if(!e)return;const ch=[];
     if((e.who||'')!==x.who){e.who=x.who;ch.push('Wer: '+(x.who||'–'))}
     if((e.notes||'')!==x.notes){e.notes=x.notes;ch.push('Notizen')}
+    if((e.imgs||[]).join()!==x.imgs.join()){e.imgs=x.imgs.slice();ch.push('Bilder')}
     if(!x.coupled&&x.date&&e.date!==x.date){ch.push(`Termin: ${fmt(e.date)} → ${fmt(x.date)}`);e.date=x.date}
     if(x.done&&!x.was){out.push(...occurEvent(e,false))}
     else if(!x.done&&x.was){e.done=false;S.log.unshift(logEntry('geplant','event',e,`${e.title} – wieder auf geplant gesetzt`))}
@@ -1133,7 +1134,11 @@ function resultFor(id){const t=T(id);if(!t)return;const dn=t.status==='erledigt'
 function askResult(t){toast(`„${trunc(t.title,40)}“ erledigt.`,'Ergebnis dokumentieren',()=>resultFor(t.id))}
 
 /* ================= Event-Editor ================= */
+let EIMG=[];
+function eimgRender(){const el=$('#f_eimg');if(el)el.innerHTML=`${imgThumbs(EIMG,'eimgDel')}<button class="ghost sm" style="margin-top:3px" onclick="imgPick(ids=>{EIMG.push(...ids);eimgRender()})">🖼 Bild hinzufügen</button>`}
+const eimgDel=k=>{EIMG.splice(k,1);eimgRender()};
 function editEvent(id,pre={}){
+  {const e1=id?E(id):null;EIMG=e1&&Array.isArray(e1.imgs)?e1.imgs.slice():[];setTimeout(eimgRender,0)}
   {const e0=id?E(id):pre;DOCCTX={dir:docDirOf(e0||{}),sub:e0?.todoId&&T(e0.todoId)?T(e0.todoId).title:'Events'}}
   UI.evCtx=id?null:{rows:pre._rows||null};const pStart=pre._triggerFor||'',pEnd=pre._endOf||'';delete pre._rows;delete pre._triggerFor;delete pre._endOf;
   if(!id&&!pre.projectIds)pre.projectIds=pre.projectId!=null?(pre.projectId?[pre.projectId]:[]):(defaultProject()?[defaultProject()]:[]);
@@ -1156,7 +1161,8 @@ function editEvent(id,pre={}){
     <div class="full evroles"><div class="muted" style="font-size:12px;margin-bottom:4px">Rolle im ToDo – das Event erscheint dann als Symbol im Balken (▶ am Start, ■ am Ende, ● dazwischen)</div>
      <div class="form" style="padding:0;gap:8px"><label>■ Beendet ToDo<select id="f_endOf" data-v0="${id?en0:''}"></select></label><label>▶ Startet ToDo<select id="f_startOf" data-v0="${id?st0:''}"></select></label><label class="full">● Während ToDo<select id="f_durOf"></select></label></div>
      ${id&&evStarts(id).length>1?`<div class="muted" style="font-size:12px">startet außerdem: ${evStarts(id).slice(1).map(t=>esc(t.title)).join(', ')}</div>`:''}</div>
-    <label class="full">Inhalt / Protokoll / Entscheidung<textarea id="f_notes" rows="3">${esc(e.notes)}</textarea></label>${linksBox(e.links)}
+    <label class="full">Inhalt / Protokoll / Entscheidung <span class="muted" style="font-size:11px">– Bilder mit Strg+V einfügen oder hineinziehen</span><textarea id="f_notes" rows="3" onpaste="(async()=>{const ids=await imgsFrom(event);if(ids.length){EIMG.push(...ids);eimgRender();toast(ids.length+' Bild(er) eingefügt.')}})()" ondragover="imgDragOver(event)" ondrop="imgDrop(event,ids=>{EIMG.push(...ids);eimgRender()})">${esc(e.notes)}</textarea></label>
+    <div class="full" id="f_eimg"></div>${linksBox(e.links)}
     <label class="full">Ursachen – wodurch wurde dieses Event ausgelöst? (aus allen Abteilungen und Projekten)<input id="f_cq" placeholder="Ursachen filtern…" oninput="fillEvDeps()" style="margin:2px 0 4px"><div class="chks" id="f_causes"></div></label>${rel}</div>`,
   [...(id?[{l:'Löschen',c:'danger left',f:()=>delEvent(id)}]:[]),{l:'Abbrechen',f:closeModal},{l:'Speichern',c:'pri',f:()=>saveEvent(id)}]);
   $('#f_causes').dataset.self=id||'';
@@ -1184,7 +1190,7 @@ function fillEvDeps(phSel,causes){
 function saveEvent(id){
   const title=$('#f_title').value.trim();if(!title){toast('Bitte beschreiben, was passiert ist.');return}
   fillEvDeps();
-  const d={title,projectIds:selP(),deptId:$('#f_deptId').value,phaseId:$('#f_phaseId').value,date:$('#f_date').value||TODAY(),type:$('#f_type').value,sig:$('#f_sig').value,who:$('#f_who').value.trim(),notes:$('#f_notes').value,links:LE.slice(),causes:JSON.parse($('#f_causes').dataset.sel||'[]'),done:$('#f_done').checked,todoId:$('#f_durOf').value};
+  const d={title,projectIds:selP(),deptId:$('#f_deptId').value,phaseId:$('#f_phaseId').value,date:$('#f_date').value||TODAY(),type:$('#f_type').value,sig:$('#f_sig').value,who:$('#f_who').value.trim(),notes:$('#f_notes').value,imgs:EIMG.slice(),links:LE.slice(),causes:JSON.parse($('#f_causes').dataset.sel||'[]'),done:$('#f_done').checked,todoId:$('#f_durOf').value};
   const endOf=$('#f_endOf').value,startOf=$('#f_startOf').value,en0=$('#f_endOf').dataset.v0,st0=$('#f_startOf').dataset.v0;
   if(endOf&&endOf===startOf){toast('Ein Event kann nicht dasselbe ToDo starten und beenden.');return}
   if(d.todoId&&(d.todoId===endOf||d.todoId===startOf)){toast('„Während“ muss ein anderes ToDo sein als Start/Abschluss.');return}
@@ -2013,14 +2019,18 @@ function imgStore(file){return new Promise(res=>{const fr=new FileReader();fr.on
     const png=c.toDataURL('image/png'),jpg=c.toDataURL('image/jpeg',.82),d=png.length<jpg.length?png:jpg,id='img'+uid();(S.imgs=S.imgs||{})[id]=d;res(id)};im.onerror=()=>res(null);im.src=fr.result};fr.onerror=()=>res(null);fr.readAsDataURL(file)})}
 async function imgsFrom(ev){const items=[...(ev.clipboardData||ev.dataTransfer||{}).items||[]].filter(x=>x.kind==='file'&&/^image\//.test(x.type));if(!items.length)return [];ev.preventDefault();
   const ids=[];for(const it of items){const id=await imgStore(it.getAsFile());if(id)ids.push(id)}return ids}
+/* Bilder per Ziehen (Datei aus dem Explorer oder Bild aus dem Browser) in ein Notizfeld übernehmen */
+async function imgDrop(ev,cb){const fs=[...(ev.dataTransfer?.files||[])].filter(f=>/^image\//.test(f.type));if(!fs.length)return;ev.preventDefault();ev.stopPropagation();
+  const ids=[];for(const f of fs){const id=await imgStore(f);if(id)ids.push(id)}if(ids.length){cb(ids);toast(ids.length+' Bild(er) eingefügt.')}}
+const imgDragOver=ev=>{if([...(ev.dataTransfer?.items||[])].some(i=>i.kind==='file')){ev.preventDefault();ev.stopPropagation()}};
 function imgPick(cb){const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;i.onchange=async()=>{const ids=[];for(const f of i.files){const id=await imgStore(f);if(id)ids.push(id)}cb(ids)};i.click()}
 /* Editor (ToDo bearbeiten → 💬) */
 let CK_EDIT=null,CK_NEW={text:'',imgs:[]};
 function ckNotesBox(s,i){const ns=stNotes(s),ed=CK_EDIT&&CK_EDIT.i===i?CK_EDIT:null;
-  return `<div class="ckdet cknotes">${ns.map((n,j)=>ed&&ed.j===j?`<div class="ckni edit"><textarea rows="3" oninput="CK_EDIT.text=this.value" onpaste="ckPasteImg(event,'edit')">${esc(ed.text)}</textarea>${imgThumbs(ed.imgs,'ckEditImgDel')}
+  return `<div class="ckdet cknotes">${ns.map((n,j)=>ed&&ed.j===j?`<div class="ckni edit"><textarea rows="3" oninput="CK_EDIT.text=this.value" onpaste="ckPasteImg(event,'edit')" ondragover="imgDragOver(event)" ondrop="imgDrop(event,ids=>{CK_EDIT.imgs.push(...ids);renderCE()})">${esc(ed.text)}</textarea>${imgThumbs(ed.imgs,'ckEditImgDel')}
       <div class="btnrow"><button class="ghost sm" onclick="imgPick(ids=>{CK_EDIT.imgs.push(...ids);renderCE()})">🖼 Bild</button><span style="flex:1"></span><button class="sm" onclick="CK_EDIT=null;renderCE()">Abbrechen</button><button class="sm pri" onclick="ckEditSave()">Übernehmen</button></div></div>`
     :`<div class="ckni"><div class="ckh"><span class="muted">${fmt(n.d)}${n.by?' · '+esc(n.by):''}${n.mid?' · 📝 Besprechung':''}</span><span><b onclick="CK_EDIT={i:${i},j:${j},text:CE[${i}].notes[${j}].text,imgs:[...(CE[${i}].notes[${j}].imgs||[])]};renderCE()" title="Bearbeiten">✎</b><b onclick="CE[${i}].notes.splice(${j},1);renderCE()" title="Notiz entfernen">×</b></span></div><div class="ntext">${esc(n.text)}</div>${imgThumbs(n.imgs)}</div>`).join('')}
-   <div class="cknew"><textarea rows="2" placeholder="Neue Notiz – mehrere Zeilen möglich, Bilder mit Strg+V einfügen" oninput="CK_NEW.text=this.value" onpaste="ckPasteImg(event,'new')" onkeydown="if(event.key==='Enter'&&event.ctrlKey){event.preventDefault();ckNoteAdd(${i})}">${esc(CK_NEW.text)}</textarea>${imgThumbs(CK_NEW.imgs,'ckNewImgDel')}
+   <div class="cknew"><textarea rows="2" placeholder="Neue Notiz – mehrere Zeilen möglich, Bilder mit Strg+V einfügen" oninput="CK_NEW.text=this.value" onpaste="ckPasteImg(event,'new')" ondragover="imgDragOver(event)" ondrop="imgDrop(event,ids=>{CK_NEW.imgs.push(...ids);renderCE()})" onkeydown="if(event.key==='Enter'&&event.ctrlKey){event.preventDefault();ckNoteAdd(${i})}">${esc(CK_NEW.text)}</textarea>${imgThumbs(CK_NEW.imgs,'ckNewImgDel')}
     <div class="btnrow"><button class="ghost sm" onclick="imgPick(ids=>{CK_NEW.imgs.push(...ids);renderCE()})">🖼 Bild</button><span class="muted" style="font-size:11.5px;flex:1">Strg+Enter = hinzufügen</span><button class="sm pri" onclick="ckNoteAdd(${i})">Notiz hinzufügen</button></div></div></div>`}
 function ckNoteAdd(i){const t=CK_NEW.text.trim();if(!t&&!CK_NEW.imgs.length)return;(CE[i].notes=CE[i].notes||[]).push({id:uid(),d:TODAY(),by:S.meta.user||'',text:t,imgs:CK_NEW.imgs.slice()});CK_NEW={text:'',imgs:[]};renderCE();setTimeout(()=>document.querySelector('.cknew textarea')?.focus(),0)}
 function ckEditSave(){const e=CK_EDIT,n=CE[e.i]?.notes?.[e.j];if(n){n.text=e.text.trim();n.imgs=e.imgs.slice();n.edited=TODAY()}CK_EDIT=null;renderCE()}
@@ -2031,7 +2041,7 @@ function stNoteLine(s){const ns=stNotes(s);if(!ns.length)return '';
   return `<div class="cknote">${ns.map(n=>`<div class="ckn1"><span class="muted">💬 ${fmt(n.d)}${n.by?' · '+esc(n.by):''}</span><div class="ntext">${esc(n.text)}</div>${imgThumbs(n.imgs)}</div>`).join('')}</div>`}
 /* nicht mehr benutzte Bilder beim Laden entfernen */
 function imgGc(){if(!S.imgs)return;const used=new Set();const add=a=>(a||[]).forEach(x=>used.add(x));
-  S.todos.forEach(t=>{(t.steps||[]).forEach(s=>stNotes(s).forEach(n=>add(n.imgs)));(t.meetings||[]).forEach(m=>(m.items||[]).forEach(x=>{add(x.imgs);(x.hist||[]).forEach(h=>add(h.imgs))}))});
+  S.events.forEach(e=>add(e.imgs));S.todos.forEach(t=>{(t.steps||[]).forEach(s=>stNotes(s).forEach(n=>add(n.imgs)));(t.meetings||[]).forEach(m=>(m.items||[]).forEach(x=>{add(x.imgs);(x.hist||[]).forEach(h=>add(h.imgs))}))});
   Object.keys(S.imgs).forEach(k=>{if(!used.has(k))delete S.imgs[k]})}
 /* ===== Besprechungen / Protokolle zum ToDo ===== */
 /* Art des Dokuments: Besprechungsprotokoll, Statusinfo (ohne Besprechung, z. B. aus dem Terminplan versendet) oder Aktennotiz */
@@ -2087,7 +2097,7 @@ function mtRender(){const el=$('#m_items');if(!el)return;const t=T(MT.tid);
       <input class="mtw" list="people" value="${esc(r.who)}" placeholder="${esc(initials(t.who||''))||'Wer'}" title="Wer" onchange="mtSet(${i},'who',this.value.trim())">
       <input type="date" value="${r.due}" title="Termin" onchange="mtSet(${i},'due',this.value)"></div>
      ${last?`<div class="muted mtlast" title="${esc(ns.map(n=>fmt(n.d)+(n.by?' '+n.by:'')+': '+n.text).join('\n'))}">💬 zuletzt ${fmt(last.d)}: ${esc(trunc(last.text,90))}${ns.length>1?` (+${ns.length-1})`:''}</div>`:''}
-     <textarea rows="2" placeholder="Notiz / Ergebnis zu diesem Punkt – mehrere Zeilen möglich, Bilder mit Strg+V" onchange="mtSet(${i},'note',this.value)" onpaste="mtPaste(event,${i})">${esc(r.note)}</textarea>${imgThumbs(r.imgs,'(k=>mtImgDel('+i+',k))')}<button class="ghost sm" style="margin-top:3px" onclick="imgPick(ids=>{(MT.items[${i}].imgs=MT.items[${i}].imgs||[]).push(...ids);mtRender()})">🖼 Bild</button></div>`}).join('')
+     <textarea rows="2" placeholder="Notiz / Ergebnis zu diesem Punkt – mehrere Zeilen möglich, Bilder mit Strg+V" onchange="mtSet(${i},'note',this.value)" onpaste="mtPaste(event,${i})" ondragover="imgDragOver(event)" ondrop="imgDrop(event,ids=>{MT.items[${i}].note=event.target.value;(MT.items[${i}].imgs=MT.items[${i}].imgs||[]).push(...ids);mtRender()})">${esc(r.note)}</textarea>${imgThumbs(r.imgs,'(k=>mtImgDel('+i+',k))')}<button class="ghost sm" style="margin-top:3px" onclick="imgPick(ids=>{(MT.items[${i}].imgs=MT.items[${i}].imgs||[]).push(...ids);mtRender()})">🖼 Bild</button></div>`}).join('')
    :'<div class="empty">Das ToDo hat noch keine Checkliste – Punkte hier unten anlegen; sie werden in die Checkliste übernommen.</div>'}
 const genBlock=m=>m.general?`[${fmt(m.date)} · ${m.title}]\n${m.general}`:'';
 /* Dialogwerte auf ein ToDo anwenden (echt beim Speichern, auf einer Kopie für die Vorschau) – liefert das Protokoll */
@@ -2169,8 +2179,8 @@ const pImgs=ids=>(ids||[]).filter(IMG).map(id=>`<img src="${IMG(id)}" style="max
 /* Events zum Balken für das Protokoll – immer aktuell; bei späteren Besprechungen nur bis dahin */
 function protoEvs(t,m){const nx=(t.meetings||[]).filter(y=>y.id!==m.id&&(y.date>m.date||y.date===m.date&&(y.ts||'')>(m.ts||''))).map(y=>y.date).sort()[0];
   return barEvents(t).filter(e=>!e.meetingId&&(!nx||e.date<nx))}
-function pEvImgRow(e,c){const L=(e.links||[]).filter(l=>isImgPath(l.path)&&LIMG[l.path]);if(!L.length)return '';
-  return `<tr><td style="${c};border-top:0"></td><td colspan="5" style="${c};border-top:0;padding-top:0">${L.map(l=>`<div style="display:inline-block;vertical-align:top;margin:0 8px 8px 0;text-align:center"><img src="${LIMG[l.path]}" style="height:120px;max-width:195px;object-fit:contain;border:1px solid #e5e7eb;border-radius:4px;display:block"><div style="color:#6b7280;font-size:10px;margin-top:2px;max-width:195px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(l.label||baseName(l.path))}</div></div>`).join('')}</td></tr>`}
+function pEvImgRow(e,c){const L=[...(e.imgs||[]).filter(IMG).map(id=>({path:'',src:IMG(id),label:fmt(e.date)})),...(e.links||[]).filter(l=>isImgPath(l.path)&&LIMG[l.path]).map(l=>({...l,src:LIMG[l.path]}))];if(!L.length)return '';
+  return `<tr><td style="${c};border-top:0"></td><td colspan="5" style="${c};border-top:0;padding-top:0">${L.map(l=>`<div style="display:inline-block;vertical-align:top;margin:0 8px 8px 0;text-align:center"><img src="${l.src}" style="height:120px;max-width:195px;object-fit:contain;border:1px solid #e5e7eb;border-radius:4px;display:block"><div style="color:#6b7280;font-size:10px;margin-top:2px;max-width:195px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(l.label||baseName(l.path))}</div></div>`).join('')}</td></tr>`}
 function protoHtml(t,m){const c='padding:5px 8px;border-bottom:1px solid #e5e7eb;vertical-align:top;text-align:left',h=c+';background:#f3f4f6;font-weight:600;font-size:12px',
     tb='border-collapse:collapse;width:100%;font-size:13px;margin:0 0 6px',h3='break-after:avoid;page-break-after:avoid;font-weight:700;font-size:14px;margin:16px 0 6px;padding-bottom:3px;border-bottom:2px solid #1a1d23';
   const kv=(k,v)=>v?`<tr><td style="${c};width:140px;color:#6b7280">${k}</td><td style="${c}">${v}</td></tr>`:'',ppl=v=>esc(splitP(v).map(pName).join(', '));
@@ -2240,7 +2250,7 @@ function renderDrawer(){
     ${!isE?evBox(x):evRoleBox(x)}
     ${!isE?`<h4 style="display:flex;justify-content:space-between;align-items:center">Checkliste ${x.steps?.length?`<span class="muted" style="text-transform:none">${x.steps.filter(ckClosed).length}/${x.steps.length}</span>`:''}<button class="ghost sm" onclick="editTodo('${x.id}')">bearbeiten</button></h4><div id="dsteps">${stepsView(x)}</div><h4 style="display:flex;justify-content:space-between;align-items:center">Protokolle / Infos <button class="ghost sm" onclick="meetingDlg('${x.id}')" title="Besprechungsprotokoll, Statusinfo oder Aktennotiz zu diesem ToDo – auf Basis der Checkliste">＋ Protokoll / Info</button></h4>${meetList(x)}`:''}
     <h4 style="display:flex;justify-content:space-between;align-items:center">Links <span><button class="ghost sm" onclick="addLinkDialog('${x.id}')">＋ ${DESK?'Datei':'Link'}</button>${DESK?`<button class="ghost sm" onclick="addFolderTo('${x.id}')">＋ Ordner</button><button class="ghost sm" onclick="clipFiles().then(ps=>ps.length?addLinksTo('${x.id}',ps):toast('Keine Dateien in der Zwischenablage – im Explorer Strg+C.'))" title="Im Explorer kopierte Dateien einfügen (oder Strg+V)">＋ Einfügen</button>`:''}</span></h4><div id="dlinks">${linkList(x,'',true)}</div>
-    ${x.notes?`<h4>Notizen</h4><div style="white-space:pre-wrap;font-size:13px">${esc(x.notes)}</div>`:''}
+    ${x.notes||(x.imgs||[]).length?`<h4>Notizen</h4><div style="white-space:pre-wrap;font-size:13px">${esc(x.notes||'')}</div>${imgThumbs(x.imgs)}`:''}
     ${isE?`<h4>Bewertung</h4><div class="seg">${[['','wie Art'],['neutral','Neutral'],['kritisch','Kritisch'],['positiv','Positiv']].map(([k,l])=>`<button class="sm ${(x.sig||'')===k?'on':''}" onclick="setSig('${x.id}','${k}')">${l}</button>`).join('')}</div>`
       :`<h4>Status</h4><div class="seg">${Object.entries(STATUS).map(([k,l])=>`<button class="sm ${x.status===k?'on':''}" onclick="setStatus('${x.id}','${k}')">${l}</button>`).join('')}</div>`}
     <h4>Ursache (direkt)</h4>${(par[x.id]||[]).map(id=>`<div style="display:flex;align-items:center">${lnk(id).replace('class="lnk"','class="lnk" style="flex:1"')}<button class="ghost sm" title="Verbindung lösen" onclick="unlink('${id}','${x.id}')">✕</button></div>`).join('')||'<span class="muted">— Startpunkt der Kette</span>'}
