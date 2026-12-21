@@ -571,8 +571,16 @@ function graphMaps(){const par={},chi={};allEdges().forEach(([a,b])=>{(chi[a]=ch
 function reach(start,map){const s=new Set,st=[start];while(st.length){const c=st.pop();(map[c]||[]).forEach(n=>{if(!s.has(n)){s.add(n);st.push(n)}})}return s}
 
 /* ================= Speichern / Protokoll ================= */
+/* Status automatisch „In Arbeit“, sobald am Balken etwas getan wurde (nur von „Offen“ aus, nie zurück; Wartet/Erledigt bleiben unberührt) */
+function workReason(t){if(!t||t.status!=='offen')return '';
+  if((t.steps||[]).some(s=>s.state!=='offen'))return 'Checkpunkt bearbeitet';
+  if((t.steps||[]).some(s=>stNotes(s).length))return 'Notiz am Checkpunkt';
+  if((t.meetings||[]).length)return 'Protokoll / Info';
+  if(S.events.some(e=>e.todoId===t.id&&e.id!==t.eventId&&!e.meetingId&&evDone(e)))return 'Event eingetreten';
+  if(t._noteTouched)return 'Notiz';return ''}
+function autoWork(){S.todos.forEach(t=>{const r=workReason(t);delete t._noteTouched;if(r){t.status='arbeit';S.log.unshift(logEntry('Status','todo',t,`${t.title} – Status → In Arbeit (${r})`))}})}
 function commit(action,kind,obj,text){
-  S.log.unshift(logEntry(action,kind,obj,text));
+  S.log.unshift(logEntry(action,kind,obj,text));autoWork();
   if(S.log.length>10000)S.log.length=10000;
   persist();render();
 }
@@ -1118,7 +1126,7 @@ function saveTodo(id){
   const roles=t=>{if(t.eventId==='__new')t.eventId=newRoleEvent(t,'st');if(t.endEventId==='__new')t.endEventId=newRoleEvent(t,'en')};
   roles(d);
   const evMsg=id?evbApply(T(id)):[];
-  if(id){const t=T(id),ch=diffText(t,d),was=t.status,tm=['start','due','eventId','endEventId'].some(k=>(t[k]||'')!==(d[k]||''));Object.assign(t,d);if(d.status==='erledigt'&&was!=='erledigt')t.doneAt=TODAY();if(d.status!=='erledigt')t.doneAt=null;applyRisks(t);
+  if(id){const t=T(id),ch=diffText(t,d),was=t.status,tm=['start','due','eventId','endEventId'].some(k=>(t[k]||'')!==(d[k]||''));const nt=(t.notes||'').trim()!==(d.notes||'').trim()&&(d.notes||'').trim();Object.assign(t,d);if(nt)t._noteTouched=1;if(d.status==='erledigt'&&was!=='erledigt')t.doneAt=TODAY();if(d.status!=='erledigt')t.doneAt=null;applyRisks(t);
     const mv=tm?applyCouple(t.id):[],fin=d.status==='erledigt'&&was!=='erledigt'?closeEndEvent(t):[];if(d.status!=='erledigt'&&was==='erledigt')reopenEnd(t);
     if(ch||mv.length||fin.length)commit('geändert','todo',t,`${t.title} – ${ch||'Events'}`);else{persist();render()}if(evMsg.length)toast(evMsg.join(' · '));
     coupleToast(mv,fin);if(d.status==='erledigt'&&was!=='erledigt'&&!t.endEventId)askResult(t)}
